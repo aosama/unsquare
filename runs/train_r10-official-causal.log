@@ -4,17 +4,17 @@
 Traceback (most recent call last):
   File "<frozen runpy>", line 203, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "~/IdeaProjects/spectre/realmodel/spectre_torch/train.py", line 345, in <module>
+  File "~/IdeaProjects/unsquare/realmodel/spectre_torch/train.py", line 345, in <module>
     main()
     ~~~~^^
-  File "~/IdeaProjects/spectre/realmodel/spectre_torch/train.py", line 224, in main
+  File "~/IdeaProjects/unsquare/realmodel/spectre_torch/train.py", line 224, in main
     opt.load_state_dict(ckpt["optimizer"])
     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
-  File "~/IdeaProjects/spectre/realmodel/.venv/lib/python3.13/site-packages/torch/_compile.py", line 54, in inner
+  File "~/IdeaProjects/unsquare/realmodel/.venv/lib/python3.13/site-packages/torch/_compile.py", line 54, in inner
     return disable_fn(*args, **kwargs)
-  File "~/IdeaProjects/spectre/realmodel/.venv/lib/python3.13/site-packages/torch/_dynamo/eval_frame.py", line 1548, in _fn
+  File "~/IdeaProjects/unsquare/realmodel/.venv/lib/python3.13/site-packages/torch/_dynamo/eval_frame.py", line 1548, in _fn
     return fn(*args, **kwargs)
-  File "~/IdeaProjects/spectre/realmodel/.venv/lib/python3.13/site-packages/torch/optim/optimizer.py", line 961, in load_state_dict
+  File "~/IdeaProjects/unsquare/realmodel/.venv/lib/python3.13/site-packages/torch/optim/optimizer.py", line 961, in load_state_dict
     raise ValueError(
         "loaded state dict has a different number of parameter groups"
     )
