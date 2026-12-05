@@ -116,6 +116,7 @@ set(MIXBENCH_BENCH_TEST_SOURCES
 add_library(mixbench_core STATIC
   src/math/activations.cpp
   src/math/fft_length.cpp
+  src/math/causal_fft.cpp
   src/math/tiled_sequence.cpp
   src/math/unstacked_axis.cpp
   src/math/affine.cpp
@@ -127,6 +128,7 @@ add_library(mixbench_core STATIC
   src/compute/matmul_precision.cpp
   src/data/token_blocks.cpp
   src/model/dropout.cpp
+  src/model/attention_projections.cpp
   src/model/parameter_roles.cpp
   src/model/gpt2_weights.cpp
   src/model/gpt2_model.cpp

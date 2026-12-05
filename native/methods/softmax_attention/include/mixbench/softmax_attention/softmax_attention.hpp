@@ -4,30 +4,17 @@
 
 #include <mlx/mlx.h>
 
+#include "mixbench/attention_projections.hpp"
 #include "mixbench/method_sections.hpp"
 #include "mixbench/softmax_attention/softmax_settings.hpp"
 #include "mixbench/token_mixer.hpp"
 
 namespace mixbench::softmax_attention {
 
-// Per-head queries, keys and values, each (batch, heads, tokens, head_width). Other
-// mixers that keep GPT-2's attention weights (the sliding window, #25) reuse this
-// layout so they differ from softmax only in which keys a query may read.
-struct AttentionHeads {
-  mlx::core::array queries;
-  mlx::core::array keys;
-  mlx::core::array values;
-};
-
-// The fused c_attn projection, split into heads. Throws std::invalid_argument for a hidden
-// state that is not rank 3 or a head count that does not divide d_model.
-AttentionHeads project_attention_heads(const mlx::core::array& query_key_value_weight,
-                                       const mlx::core::array& query_key_value_bias,
-                                       const mlx::core::array& normalized_hidden, int head_count,
-                                       mlx::core::StreamOrDevice stream = {});
-
-// (batch, heads, tokens, head_width) -> (batch, tokens, heads * head_width).
-mlx::core::array merge_attention_heads(const mlx::core::array& head_states, mlx::core::StreamOrDevice stream = {});
+// Re-exported from core mixbench/attention_projections.hpp for source compatibility.
+using mixbench::AttentionHeads;
+using mixbench::merge_attention_heads;
+using mixbench::project_attention_heads;
 
 // Full causal attention over already-split heads: MLX's fused kernel when the attention dropout is 0,
 // the explicit mask otherwise. Returns (batch, heads, tokens, head_width).

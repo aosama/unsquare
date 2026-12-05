@@ -153,6 +153,47 @@ TEST_P(CausalConvolution, should_not_change_outputs_before_the_perturbed_chunk_a
   }
 }
 
+// Regression test for Metal packed RFFT/IRFFT cross-chunk pairing: with batch size 1,
+// chunk 1 must never move chunk 0's outputs even when chunk 1's values and kernel grow 1000x.
+TEST_P(CausalConvolution, should_keep_chunk_zero_bit_identical_when_batch_is_one_and_odd_chunk_grows_1000x) {
+  constexpr int kSingleBatch = 1;
+  constexpr int kSequenceLength = 64;
+  constexpr int kChunkLength = 16;  // 4 chunks of 16 tokens at n_fft = 64
+  const mixbench::spectre::ChunkLayout layout = layout_for(kSequenceLength, 4);
+  const std::vector<float> base_values =
+      support::random_float_values(static_cast<std::size_t>(kSingleBatch) * kSequenceLength * kFeatureWidth, 41);
+  const std::vector<float> base_kernels =
+      support::random_float_values(static_cast<std::size_t>(kSingleBatch) * layout.chunk_count() * kKernelLength, 42);
+  std::vector<float> scaled_values = base_values;
+  std::vector<float> scaled_kernels = base_kernels;
+  for (int position = kChunkLength; position < kSequenceLength; ++position) {
+    for (int feature_index = 0; feature_index < kFeatureWidth; ++feature_index) {
+      scaled_values[static_cast<std::size_t>(position) * kFeatureWidth + feature_index] *= 1000.0f;
+    }
+  }
+  for (int chunk_index = 1; chunk_index < layout.chunk_count(); ++chunk_index) {
+    for (int tap_index = 0; tap_index < kKernelLength; ++tap_index) {
+      scaled_kernels[static_cast<std::size_t>(chunk_index) * kKernelLength + tap_index] *= 1000.0f;
+    }
+  }
+  const mx::array original_output = mixbench::spectre::chunked_causal_convolution(
+      support::to_device_array(base_values, {kSingleBatch, kSequenceLength, kFeatureWidth}, GetParam()),
+      support::to_device_array(base_kernels, {kSingleBatch, layout.chunk_count(), kKernelLength}, GetParam()), layout,
+      GetParam());
+  const mx::array perturbed_output = mixbench::spectre::chunked_causal_convolution(
+      support::to_device_array(scaled_values, {kSingleBatch, kSequenceLength, kFeatureWidth}, GetParam()),
+      support::to_device_array(scaled_kernels, {kSingleBatch, layout.chunk_count(), kKernelLength}, GetParam()), layout,
+      GetParam());
+  const std::vector<float> original_host = support::to_host_floats(original_output);
+  const std::vector<float> perturbed_host = support::to_host_floats(perturbed_output);
+  for (int position = 0; position < kChunkLength; ++position) {
+    for (int feature_index = 0; feature_index < kFeatureWidth; ++feature_index) {
+      const std::size_t flat_index = static_cast<std::size_t>(position) * kFeatureWidth + feature_index;
+      EXPECT_EQ(original_host[flat_index], perturbed_host[flat_index]) << "position " << position;
+    }
+  }
+}
+
 TEST_P(CausalConvolution, should_be_prefix_consistent_for_every_prefix_length) {
   constexpr int kSequenceLength = 70;
   const mixbench::spectre::ChunkLayout full_layout = layout_for(kSequenceLength, 4);
