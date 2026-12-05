@@ -39,8 +39,11 @@ ChunkDecays chunk_decays(const mx::array& log_decay_tiles, mx::StreamOrDevice st
   // Masking before the exp: for i < j the difference is positive and can overflow to inf, and
   // inf * 0 in a later product would be NaN.
   const mx::array within_chunk_decays =
-      mx::where(inclusive_mask, mx::exp(mx::where(inclusive_mask, pairwise_difference, mx::array(0.0f), stream), stream),
-                mx::array(0.0f), stream);
+      mx::where(inclusive_mask,
+                mx::exp(mx::where(inclusive_mask, pairwise_difference, mx::array(0.0f, pairwise_difference.dtype()),
+                                  stream),
+                        stream),
+                mx::array(0.0f, pairwise_difference.dtype()), stream);
   const int chunk_count = log_decay_tiles.shape(2);
   const mx::array chunk_end = mx::slice(cumulative, {0, 0, 0, chunk_length - 1},
                                         {cumulative.shape(0), cumulative.shape(1), chunk_count, chunk_length}, stream);
@@ -63,8 +66,8 @@ ChunkLocalSolution solve_chunk_local(const mx::array& key_tiles, const mx::array
   const mx::array write_scaled = mx::multiply(as_column(write_strength_tiles, stream),
                                               mx::multiply(decays.within_chunk_decays, key_overlaps, stream), stream);
   const mx::array strictly_lower = mx::where(lower_triangle_mask(chunk_length, false, stream), write_scaled,
-                                             mx::array(0.0f), stream);
-  const mx::array identity = mx::eye(chunk_length, mx::float32, stream);
+                                             mx::array(0.0f, write_scaled.dtype()), stream);
+  const mx::array identity = mx::eye(chunk_length, key_tiles.dtype(), stream);
   const mx::array solve_matrix = invert_unit_lower_triangular(mx::add(identity, strictly_lower, stream), stream);
   const mx::array pseudo_values =
       mx::matmul(solve_matrix, mx::multiply(as_column(write_strength_tiles, stream), value_tiles, stream), stream);

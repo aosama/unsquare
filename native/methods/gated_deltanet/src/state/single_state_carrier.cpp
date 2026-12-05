@@ -24,8 +24,7 @@ void require_matching_terms(const ChunkStateTerms& terms) {
 }
 
 // (B, H, n, ...) -> n tensors (B, H, ...). Not mx::split(chunked, n, 2): its n Slice nodes make the
-// backward pass O(n^2) in the chunk count (unstacked_axis.hpp has the MLX detail); that alone made
-// this linear-time carrier slower than softmax attention at 64k tokens.
+// backward pass O(n^2) in the chunk count (unstacked_axis.hpp has the MLX detail).
 std::vector<mx::array> per_chunk(const mx::array& chunked, mx::StreamOrDevice stream) {
   return unstack_along_axis(chunked, 2, stream);
 }
@@ -35,14 +34,20 @@ std::vector<mx::array> per_chunk(const mx::array& chunked, mx::StreamOrDevice st
 CarriedReadout SingleStateCarrier::carry(const ChunkStateTerms& terms, mx::StreamOrDevice stream) const {
   require_matching_terms(terms);
   const mx::Shape& query_shape = terms.effective_queries.shape();
+  const mx::Dtype compute_dtype = terms.effective_queries.dtype();
   const std::vector<mx::array> effective_queries = per_chunk(terms.effective_queries, stream);
   const std::vector<mx::array> state_transitions = per_chunk(terms.state_transitions, stream);
   const std::vector<mx::array> state_writes = per_chunk(terms.state_writes, stream);
-  mx::array carried_state = mx::zeros({query_shape[0], query_shape[1], query_shape[4], terms.state_writes.shape(4)},
-                                      mx::float32, stream);
+  const int value_width = terms.state_writes.shape(4);
+
   std::vector<mx::array> chunk_outputs;
   chunk_outputs.reserve(effective_queries.size());
-  for (std::size_t chunk_index = 0; chunk_index < effective_queries.size(); ++chunk_index) {
+  // Chunk 0 sees an empty carried state, so its inter-chunk readout is identically zero
+  // and its outgoing state is simply state_writes[0] (avoiding two matmuls against zeros).
+  chunk_outputs.push_back(
+      mx::zeros({query_shape[0], query_shape[1], query_shape[3], value_width}, compute_dtype, stream));
+  mx::array carried_state = state_writes[0];
+  for (std::size_t chunk_index = 1; chunk_index < effective_queries.size(); ++chunk_index) {
     chunk_outputs.push_back(mx::matmul(effective_queries[chunk_index], carried_state, stream));
     carried_state =
         mx::add(mx::matmul(state_transitions[chunk_index], carried_state, stream), state_writes[chunk_index], stream);

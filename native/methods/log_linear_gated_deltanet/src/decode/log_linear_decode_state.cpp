@@ -35,31 +35,31 @@ mx::array per_head_scalar(const mx::array& per_head, mx::StreamOrDevice stream) 
   return mx::reshape(per_head, {per_head.shape(0), per_head.shape(1), 1, 1, 1}, stream);
 }
 
-// h <- alpha (h - beta k (k^T h)) on every level at once; key (B, H, d_k).
-mx::array transition_every_level(const mx::array& level_states, const gated_deltanet::DecodeTokenInputs& token,
-                                 mx::StreamOrDevice stream) {
+// h <- alpha (h - beta k (k^T h)) on carried levels 1..L-1 and h^(0) <- beta k v^T directly.
+// Level 0 is guaranteed empty here (either t == 0 or cascade just cleared it), so skipping
+// level 0 in the transition avoids multiplying zeros and replacing it avoids a full-stack add.
+mx::array transition_and_write_level_zero(const mx::array& level_states,
+                                          const gated_deltanet::DecodeTokenInputs& token, mx::StreamOrDevice stream) {
+  const mx::array written_level_zero = mx::expand_dims(
+      mx::multiply(mx::expand_dims(token.write_strength, {2, 3}, stream),
+                   mx::matmul(mx::expand_dims(token.key, -1, stream), mx::expand_dims(token.value, 2, stream), stream),
+                   stream),
+      2, stream);
+  if (level_states.shape(2) == 1) {
+    return written_level_zero;
+  }
+  const mx::Shape& state_shape = level_states.shape();
+  const mx::array carried_levels =
+      mx::slice(level_states, {0, 0, 1, 0, 0}, state_shape, stream);  // (B, H, L-1, d_k, d_v)
   const mx::array key_row = mx::expand_dims(token.key, {2, 3}, stream);  // (B, H, 1, 1, d_k)
-  const mx::array recalled = mx::matmul(key_row, level_states, stream);  // (B, H, L, 1, d_v)
+  const mx::array recalled = mx::matmul(key_row, carried_levels, stream);  // (B, H, L-1, 1, d_v)
   const mx::array erased = mx::subtract(
-      level_states,
+      carried_levels,
       mx::multiply(per_head_scalar(token.write_strength, stream),
                    mx::matmul(mx::swapaxes(key_row, -1, -2, stream), recalled, stream), stream),
       stream);
-  return mx::multiply(per_head_scalar(mx::exp(token.log_decay, stream), stream), erased, stream);
-}
-
-// h^(0) <- h^(0) + beta k v^T, the other levels unchanged.
-mx::array write_into_level_zero(const mx::array& level_states, const gated_deltanet::DecodeTokenInputs& token,
-                                mx::StreamOrDevice stream) {
-  const mx::array written = mx::multiply(
-      mx::expand_dims(token.write_strength, {2, 3}, stream),
-      mx::matmul(mx::expand_dims(token.key, -1, stream), mx::expand_dims(token.value, 2, stream), stream), stream);
-  const mx::Shape& state_shape = level_states.shape();
-  mx::Shape zero_shape = state_shape;
-  zero_shape[2] = state_shape[2] - 1;
-  const mx::array level_zero_write = mx::concatenate(
-      {mx::expand_dims(written, 2, stream), mx::zeros(zero_shape, mx::float32, stream)}, 2, stream);
-  return mx::add(level_states, level_zero_write, stream);
+  const mx::array transitioned = mx::multiply(per_head_scalar(mx::exp(token.log_decay, stream), stream), erased, stream);
+  return mx::concatenate({written_level_zero, transitioned}, 2, stream);
 }
 
 // sum_l lambda^(l) h^(l)^T q, (B, H, d_v).
@@ -110,7 +110,7 @@ mx::array LogLinearDecodeState::step(const gated_deltanet::DecodeTokenInputs& to
   if (tokens_seen_ > 0) {
     advanced = cascade_levels(advanced, lowest_set_bit(tokens_seen_), stream_);
   }
-  advanced = write_into_level_zero(transition_every_level(advanced, token, stream_), token, stream_);
+  advanced = transition_and_write_level_zero(advanced, token, stream_);
   const mx::array output = weighted_read(advanced, token, stream_);
   mx::eval(output, advanced);
   level_states_ = advanced;

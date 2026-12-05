@@ -38,14 +38,6 @@ mx::array gate_tiles(const mx::array& per_token_gates, int chunk_length, mx::Str
   return mx::squeeze(cut_into_tiles(mx::expand_dims(per_token_gates, -1, stream), chunk_length, stream), -1, stream);
 }
 
-// (B, H, n, C, d) -> (B, H, N, d), dropping the padded tail.
-mx::array untiled(const mx::array& tiles, int token_count, mx::StreamOrDevice stream) {
-  const mx::Shape& tile_shape = tiles.shape();
-  const mx::array flat = mx::reshape(tiles, {tile_shape[0], tile_shape[1], tile_shape[2] * tile_shape[3], tile_shape[4]},
-                                     stream);
-  return mx::slice(flat, {0, 0, 0, 0}, {tile_shape[0], tile_shape[1], token_count, tile_shape[4]}, stream);
-}
-
 }  // namespace
 
 void require_valid_gate_values(const mx::array& log_decays, const mx::array& write_strengths) {
@@ -82,7 +74,7 @@ DeltaRuleOutputs chunkwise_gated_delta_rule(const DeltaRuleSequence& sequence, i
       chunk_state_terms(query_tiles, key_tiles, decays, solution, decay_weighted_scores, stream), stream);
   const mx::array output_tiles = mx::add(intra_chunk_readout(decay_weighted_scores, solution.pseudo_values, stream),
                                          carried.inter_chunk_outputs, stream);
-  return DeltaRuleOutputs{untiled(output_tiles, token_count, stream), carried.final_state};
+  return DeltaRuleOutputs{untile_sequence(output_tiles, token_count, stream), carried.final_state};
 }
 
 DeltaRuleOutputs chunkwise_gated_delta_rule(const DeltaRuleSequence& sequence, int chunk_size,

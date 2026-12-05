@@ -12,8 +12,14 @@ namespace mixbench::gated_deltanet {
 namespace {
 
 // softplus^-1(y) = log(expm1(y)); expm1 keeps it exact for the small y (about 7e-4 for a 1024-token
-// half-life) where exp(y) - 1 would lose most of its digits.
-double inverse_softplus(double softplus_value) { return std::log(std::expm1(softplus_value)); }
+// half-life) where exp(y) - 1 would lose most of its digits, while bypassing expm1 for large y
+// prevents overflow to +inf when shortest_half_life_tokens is very small.
+double inverse_softplus(double softplus_value) {
+  if (softplus_value > 40.0) {
+    return softplus_value;
+  }
+  return std::log(std::expm1(softplus_value));
+}
 
 mx::array per_head_decay_bias(const GatedDeltaSettings& settings, int head_count, mx::StreamOrDevice stream) {
   std::vector<float> decay_biases(static_cast<std::size_t>(head_count));
