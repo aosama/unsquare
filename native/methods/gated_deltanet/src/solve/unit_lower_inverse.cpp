@@ -1,6 +1,11 @@
 #include "mixbench/gated_deltanet/unit_lower_inverse.hpp"
 
+#include <cstdint>
 #include <stdexcept>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 #include "mixbench/fft_length.hpp"
 
@@ -9,6 +14,8 @@ namespace mx = mlx::core;
 namespace mixbench::gated_deltanet {
 
 namespace {
+
+constexpr int kMetalMaxUnitLowerSize = 64;
 
 // The (rows, columns) block of every matrix of a (..., n, n) batch.
 mx::array trailing_block(const mx::array& matrices, int row_start, int row_stop, int column_start, int column_stop,
@@ -51,13 +58,99 @@ mx::array invert_power_of_two(const mx::array& unit_lower, int size, mx::StreamO
   return mx::concatenate({top_rows, bottom_rows}, -2, stream);
 }
 
-}  // namespace
+// Fused row-parallel forward substitution for sizes <= 64.
+// Each thread owns one column of the inverse and only ever reads its own earlier entries,
+// so only a double-buffered active input row (512 bytes) sits in threadgroup memory — keeping
+// GPU occupancy high while cutting threadgroup barriers to one per row.
+const mx::fast::CustomKernelFunction& unit_lower_inverse_metal_kernel() {
+  static const mx::fast::CustomKernelFunction kernel = mx::fast::metal_kernel(
+      "mixbench_invert_unit_lower",
+      {"unit_lower"},
+      {"inverse"},
+      R"METAL(
+        uint matrix_index = threadgroup_position_in_grid.x;
+        uint col = thread_position_in_threadgroup.x;
+        uint size = uint(unit_lower_shape[1]);
+        uint matrix_offset = matrix_index * size * size;
+        device const T* matrix_in = unit_lower + matrix_offset;
+        device T* matrix_out = inverse + matrix_offset;
 
-mx::array invert_unit_lower_triangular(const mx::array& unit_lower, mx::StreamOrDevice stream) {
-  if (unit_lower.ndim() < 2 || unit_lower.shape(-1) != unit_lower.shape(-2)) {
-    throw std::invalid_argument("invert_unit_lower_triangular expects (..., n, n) matrices");
+        threadgroup float current_row[2][64];
+
+        if (col < size) {
+          matrix_out[col] = T((col == 0u) ? 1.0f : 0.0f);
+        }
+
+        for (uint row = 1u; row < size; ++row) {
+          uint slot = row & 1u;
+          if (col < row) {
+            current_row[slot][col] = float(matrix_in[row * size + col]);
+          }
+          threadgroup_barrier(mem_flags::mem_threadgroup);
+
+          if (col < size) {
+            float inv_entry = 0.0f;
+            if (col == row) {
+              inv_entry = 1.0f;
+            } else if (col < row) {
+              float dot_product = 0.0f;
+              for (uint inner = col; inner < row; ++inner) {
+                dot_product = fma(current_row[slot][inner], float(matrix_out[inner * size + col]), dot_product);
+              }
+              inv_entry = (dot_product == 0.0f) ? 0.0f : -dot_product;
+            }
+            matrix_out[row * size + col] = T(inv_entry);
+          }
+        }
+      )METAL",
+      "",
+      /*ensure_row_contiguous=*/true);
+  return kernel;
+}
+
+int leading_matrix_count(const mx::Shape& shape) {
+  std::int64_t matrix_count = 1;
+  for (std::size_t axis = 0; axis + 2 < shape.size(); ++axis) {
+    matrix_count *= shape[axis];
   }
+  return static_cast<int>(matrix_count);
+}
+
+mx::array invert_unit_lower_metal_forward(const mx::array& unit_lower, mx::StreamOrDevice stream) {
   const int size = unit_lower.shape(-1);
+  const int matrix_count = leading_matrix_count(unit_lower.shape());
+  const int threads_per_group = size <= 32 ? 32 : 64;
+  const mx::array batched = mx::reshape(unit_lower, {matrix_count, size, size}, stream);
+  const std::vector<mx::array> outputs = unit_lower_inverse_metal_kernel()(
+      {batched},
+      {{matrix_count, size, size}},
+      {unit_lower.dtype()},
+      {matrix_count * threads_per_group, 1, 1},
+      {threads_per_group, 1, 1},
+      {{"T", unit_lower.dtype()}},
+      std::nullopt,
+      false,
+      stream);
+  return mx::reshape(outputs[0], unit_lower.shape(), stream);
+}
+
+// Analytical VJP for X = M^-1: dL/dM = -strict_lower(X^T @ dL/dX @ X^T).
+// Masking to strictly lower entries matches the forward contract where diagonal=1 and upper=0 are fixed.
+mx::array invert_unit_lower_metal_with_vjp(const mx::array& unit_lower, mx::StreamOrDevice stream) {
+  auto forward = [stream](const std::vector<mx::array>& inputs) -> std::vector<mx::array> {
+    return {invert_unit_lower_metal_forward(inputs[0], stream)};
+  };
+  auto backward = [stream](const std::vector<mx::array>&, const std::vector<mx::array>& cotangents,
+                           const std::vector<mx::array>& outputs) -> std::vector<mx::array> {
+    const mx::array inverse_transposed = mx::swapaxes(outputs[0], -1, -2, stream);
+    const mx::array full_gradient = mx::negative(
+        mx::matmul(mx::matmul(inverse_transposed, cotangents[0], stream), inverse_transposed, stream), stream);
+    return {mx::tril(full_gradient, -1, stream)};
+  };
+  return mx::custom_vjp(forward, backward)({unit_lower})[0];
+}
+
+mx::array invert_unit_lower_generic(const mx::array& unit_lower, int size, mx::StreamOrDevice stream) {
   const int padded_size = next_power_of_two(size);
   if (padded_size == size) {
     return invert_power_of_two(unit_lower, size, stream);
@@ -70,6 +163,21 @@ mx::array invert_unit_lower_triangular(const mx::array& unit_lower, mx::StreamOr
   const mx::array padded =
       mx::pad(unit_lower, {rank - 2, rank - 1}, {0, 0}, {padding, padding}, mx::array(0.0f), "constant", stream);
   return trailing_block(invert_power_of_two(padded, padded_size, stream), 0, size, 0, size, stream);
+}
+
+}  // namespace
+
+mx::array invert_unit_lower_triangular(const mx::array& unit_lower, mx::StreamOrDevice stream) {
+  if (unit_lower.ndim() < 2 || unit_lower.shape(-1) != unit_lower.shape(-2)) {
+    throw std::invalid_argument("invert_unit_lower_triangular expects (..., n, n) matrices");
+  }
+  const int size = unit_lower.shape(-1);
+  const bool can_use_metal = mx::to_stream(stream).device == mx::Device::gpu && size >= 2 &&
+                             size <= kMetalMaxUnitLowerSize && leading_matrix_count(unit_lower.shape()) > 0;
+  if (can_use_metal) {
+    return invert_unit_lower_metal_with_vjp(unit_lower, stream);
+  }
+  return invert_unit_lower_generic(unit_lower, size, stream);
 }
 
 }  // namespace mixbench::gated_deltanet

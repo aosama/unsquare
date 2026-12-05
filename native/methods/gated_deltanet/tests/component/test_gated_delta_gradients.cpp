@@ -12,7 +12,9 @@
 #include <vector>
 
 #include "mixbench/gated_deltanet/gated_delta_mixer.hpp"
+#include "mixbench/gated_deltanet/inter_chunk_state_carrier.hpp"
 #include "mixbench/gpt2_architecture.hpp"
+#include "mixbench/matmul_precision.hpp"
 #include "mlx_test_support.hpp"
 
 namespace mx = mlx::core;
@@ -171,5 +173,52 @@ TEST_P(GatedDeltaGradients, should_have_a_non_trivial_gradient_for_every_tensor)
     float largest = 0.0f;
     for (const float entry : support::to_host_floats(gradients[tensor_index])) largest = std::max(largest, std::abs(entry));
     EXPECT_GT(largest, 1e-6f) << probe_tensors.names[tensor_index] << " has an identically zero gradient";
+  }
+}
+
+TEST(GatedDeltaGradientsSimd, should_match_cpu_autodiff_on_gpu_at_gpt2_head_width_64) {
+  if (!mx::metal::is_available()) {
+    GTEST_SKIP() << "no Metal GPU available";
+  }
+  mixbench::apply_matmul_precision(mixbench::MatmulPrecision::Float32);
+  constexpr int kBatch = 1;
+  constexpr int kHeads = 2;
+  constexpr int kChunks = 5;
+  constexpr int kChunkRows = 16;
+  constexpr int kHeadWidth = 64;
+  const std::vector<float> q_host = support::random_float_values(kBatch * kHeads * kChunks * kChunkRows * kHeadWidth, 501);
+  std::vector<float> t_host = support::random_float_values(kBatch * kHeads * kChunks * kHeadWidth * kHeadWidth, 502);
+  for (float& entry : t_host) entry *= 0.05f;  // keep spectral radius well-behaved across 5 chunks
+  const std::vector<float> w_host = support::random_float_values(kBatch * kHeads * kChunks * kHeadWidth * kHeadWidth, 503);
+  const std::vector<float> cot_out_host =
+      support::random_float_values(kBatch * kHeads * kChunks * kChunkRows * kHeadWidth, 504);
+  const std::vector<float> cot_final_host = support::random_float_values(kBatch * kHeads * kHeadWidth * kHeadWidth, 505);
+
+  const gated_deltanet::SingleStateCarrier carrier;
+  auto run_on = [&](const mx::Device& device) {
+    const mx::array queries = support::to_device_array(q_host, {kBatch, kHeads, kChunks, kChunkRows, kHeadWidth}, device);
+    const mx::array transitions =
+        support::to_device_array(t_host, {kBatch, kHeads, kChunks, kHeadWidth, kHeadWidth}, device);
+    const mx::array writes = support::to_device_array(w_host, {kBatch, kHeads, kChunks, kHeadWidth, kHeadWidth}, device);
+    const mx::array cot_out =
+        support::to_device_array(cot_out_host, {kBatch, kHeads, kChunks, kChunkRows, kHeadWidth}, device);
+    const mx::array cot_final = support::to_device_array(cot_final_host, {kBatch, kHeads, kHeadWidth, kHeadWidth}, device);
+    auto loss_fn = [&](const std::vector<mx::array>& args) -> std::vector<mx::array> {
+      const gated_deltanet::CarriedReadout readout = carrier.carry({args[0], args[1], args[2]}, device);
+      return {mx::add(mx::sum(mx::multiply(readout.inter_chunk_outputs, cot_out, device), false, device),
+                      mx::sum(mx::multiply(readout.final_state, cot_final, device), false, device), device)};
+    };
+    const auto [values, grads] = mx::value_and_grad(loss_fn, {0, 1, 2})({queries, transitions, writes});
+    return std::pair<float, std::vector<std::vector<float>>>{
+        support::to_host_floats(values[0])[0],
+        {support::to_host_floats(grads[0]), support::to_host_floats(grads[1]), support::to_host_floats(grads[2])}};
+  };
+
+  const auto [cpu_loss, cpu_grads] = run_on(mx::Device::cpu);
+  const auto [gpu_loss, gpu_grads] = run_on(mx::Device::gpu);
+  EXPECT_NEAR(gpu_loss, cpu_loss, 1e-3 * std::max(1.0f, std::abs(cpu_loss)));
+  for (std::size_t index = 0; index < cpu_grads.size(); ++index) {
+    EXPECT_TRUE(support::is_close(gpu_grads[index], support::widen_to_double(cpu_grads[index]), 1e-3, 1e-3))
+        << "gradient index " << index;
   }
 }
