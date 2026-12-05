@@ -164,10 +164,19 @@ struct ExperimentConfig {
   std::optional<GenerationConfig> generation;
 };
 
+// One CLI override passed as `--set key.path=value`, merged into the YAML
+// document before full schema validation runs.
+struct ConfigOverride {
+  std::string key_path;
+  std::string yaml_value;
+};
+
 // Throws std::invalid_argument for an unknown key, a missing required key, or a
 // value outside the recipe (dropout outside [0, 1), a non-positive clip, ...).
 ExperimentConfig parse_experiment_config(const std::string& yaml_text);
 ExperimentConfig load_experiment_config(const std::filesystem::path& config_path);
+ExperimentConfig load_experiment_config(const std::filesystem::path& config_path,
+                                        const std::vector<ConfigOverride>& overrides);
 
 mlx::core::Device device_of(const ExperimentConfig& experiment);
 

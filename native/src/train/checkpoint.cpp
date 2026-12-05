@@ -196,4 +196,23 @@ TrainingCheckpoint load_training_checkpoint(const std::filesystem::path& checkpo
   return checkpoint;
 }
 
+NamedParameters load_checkpoint_parameters(const std::filesystem::path& checkpoint_path) {
+  std::unordered_map<std::string, mx::array> tensors;
+  std::unordered_map<std::string, std::string> metadata;
+  try {
+    std::tie(tensors, metadata) = mx::load_safetensors(checkpoint_path.string());
+  } catch (const std::exception& read_error) {
+    throw std::runtime_error("cannot read checkpoint " + checkpoint_path.string() + ": " + read_error.what());
+  }
+  TrainingCheckpoint counters;
+  read_checkpoint_metadata(metadata, counters);
+  NamedParameters parameters;
+  for (auto& [tensor_name, tensor] : tensors) {
+    if (!starts_with(tensor_name, kFirstMomentPrefix) && !starts_with(tensor_name, kSecondMomentPrefix)) {
+      parameters.emplace(tensor_name, std::move(tensor));
+    }
+  }
+  return parameters;
+}
+
 }  // namespace mixbench

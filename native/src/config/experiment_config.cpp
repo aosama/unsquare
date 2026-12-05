@@ -2,8 +2,9 @@
 
 #include <array>
 #include <cmath>
-#include <map>
 #include <fstream>
+#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -495,10 +496,102 @@ const section_type& require_section(const std::optional<section_type>& section, 
   return *section;
 }
 
-}  // namespace
+YAML::Node load_raw_yaml_file(const std::filesystem::path& config_path) {
+  std::ifstream config_stream(config_path);
+  if (!std::filesystem::is_regular_file(config_path) || !config_stream) {
+    throw std::runtime_error("cannot read config file: " + config_path.string());
+  }
+  std::ostringstream config_text;
+  config_text << config_stream.rdbuf();
+  try {
+    const YAML::Node document = YAML::Load(config_text.str());
+    if (!document || !document.IsMap()) {
+      throw std::invalid_argument("experiment config must be a YAML mapping: " + config_path.string());
+    }
+    return document;
+  } catch (const YAML::Exception& parse_error) {
+    throw std::invalid_argument("invalid experiment YAML in " + config_path.string() + ": " + parse_error.what());
+  }
+}
 
-ExperimentConfig parse_experiment_config(const std::string& yaml_text) {
-  const YAML::Node document = parse_document(yaml_text);
+YAML::Node deep_merge_yaml(const YAML::Node& base, const YAML::Node& overlay) {
+  if (!base.IsMap() || !overlay.IsMap()) {
+    return YAML::Clone(overlay);
+  }
+  YAML::Node merged = YAML::Clone(base);
+  for (const auto& entry : overlay) {
+    const std::string key = entry.first.Scalar();
+    if (merged[key] && merged[key].IsMap() && entry.second.IsMap()) {
+      merged[key] = deep_merge_yaml(merged[key], entry.second);
+    } else {
+      merged[key] = YAML::Clone(entry.second);
+    }
+  }
+  return merged;
+}
+
+// Resolves optional `extends: <relative.yaml>` inheritance with cycle detection.
+YAML::Node load_merged_yaml_file(const std::filesystem::path& config_path,
+                                 std::set<std::filesystem::path>& active_paths) {
+  const std::filesystem::path canonical = std::filesystem::weakly_canonical(config_path);
+  if (!active_paths.insert(canonical).second) {
+    throw std::invalid_argument("cyclic config extends detected at " + config_path.string());
+  }
+  YAML::Node document = load_raw_yaml_file(config_path);
+  if (const YAML::Node extends_node = document["extends"]) {
+    if (!extends_node.IsScalar() || extends_node.Scalar().empty()) {
+      throw std::invalid_argument("extends must be a non-empty relative path in " + config_path.string());
+    }
+    const std::filesystem::path parent_path = config_path.parent_path() / extends_node.Scalar();
+    YAML::Node parent_document = load_merged_yaml_file(parent_path, active_paths);
+    document.remove("extends");
+    document = deep_merge_yaml(parent_document, document);
+  }
+  active_paths.erase(canonical);
+  return document;
+}
+
+void apply_config_override(YAML::Node& document, const ConfigOverride& override_spec) {
+  if (override_spec.key_path.empty()) {
+    throw std::invalid_argument("--set key path must be non-empty");
+  }
+  std::vector<std::string> segments;
+  std::size_t start = 0;
+  while (true) {
+    const std::size_t dot = override_spec.key_path.find('.', start);
+    const std::string segment =
+        dot == std::string::npos ? override_spec.key_path.substr(start) : override_spec.key_path.substr(start, dot - start);
+    if (segment.empty()) {
+      throw std::invalid_argument("invalid --set key path '" + override_spec.key_path + "'");
+    }
+    segments.push_back(segment);
+    if (dot == std::string::npos) {
+      break;
+    }
+    start = dot + 1;
+  }
+  YAML::Node parsed_value;
+  try {
+    parsed_value = YAML::Load(override_spec.yaml_value);
+  } catch (const YAML::Exception& parse_error) {
+    throw std::invalid_argument("invalid YAML value in --set '" + override_spec.key_path + "': " + parse_error.what());
+  }
+  YAML::Node cursor = document;
+  for (std::size_t segment_index = 0; segment_index + 1 < segments.size(); ++segment_index) {
+    const std::string& segment = segments[segment_index];
+    if (!cursor[segment] || cursor[segment].IsNull()) {
+      cursor[segment] = YAML::Node(YAML::NodeType::Map);
+    } else if (!cursor[segment].IsMap()) {
+      throw std::invalid_argument("cannot traverse through non-mapping key '" + segment + "' in --set '" +
+                                  override_spec.key_path + "'");
+    }
+    cursor.reset(cursor[segment]);
+  }
+  cursor[segments.back()] = parsed_value;
+}
+
+ExperimentConfig parse_experiment_document(const YAML::Node& document) {
+  reject_unknown_keys(document, "experiment config", kTopLevelKeys);
   ExperimentConfig experiment;
   if (document["compute"]) {
     const YAML::Node compute_section = require_mapping(document, "compute");
@@ -563,14 +656,24 @@ ExperimentConfig parse_experiment_config(const std::string& yaml_text) {
   return experiment;
 }
 
+}  // namespace
+
+ExperimentConfig parse_experiment_config(const std::string& yaml_text) {
+  return parse_experiment_document(parse_document(yaml_text));
+}
+
 ExperimentConfig load_experiment_config(const std::filesystem::path& config_path) {
-  std::ifstream config_stream(config_path);
-  if (!std::filesystem::is_regular_file(config_path) || !config_stream) {
-    throw std::runtime_error("cannot read config file: " + config_path.string());
+  return load_experiment_config(config_path, {});
+}
+
+ExperimentConfig load_experiment_config(const std::filesystem::path& config_path,
+                                        const std::vector<ConfigOverride>& overrides) {
+  std::set<std::filesystem::path> active_paths;
+  YAML::Node document = load_merged_yaml_file(config_path, active_paths);
+  for (const ConfigOverride& override_spec : overrides) {
+    apply_config_override(document, override_spec);
   }
-  std::ostringstream config_text;
-  config_text << config_stream.rdbuf();
-  return parse_experiment_config(config_text.str());
+  return parse_experiment_document(document);
 }
 
 mlx::core::Device device_of(const ExperimentConfig& experiment) {

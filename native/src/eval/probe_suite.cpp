@@ -6,7 +6,6 @@
 #include <memory>
 #include <vector>
 
-#include "mixbench/checkpoint.hpp"
 #include "mixbench/induction_probe.hpp"
 #include "mixbench/mixer_registry.hpp"
 #include "mixbench/model_assembly.hpp"
@@ -23,26 +22,6 @@ namespace mixbench {
 
 namespace {
 
-// A model the probes run on: its spec and tensors.
-struct LoadedProbeModel {
-  Gpt2ModelSpec spec;
-  NamedParameters parameters;
-};
-
-// A checkpoint already holds the mixer's own tensors, so the mixer only needs to be the right class;
-// without one, the Hugging Face weights are transplanted to it, as evaluation does.
-LoadedProbeModel load_probe_model(const ExperimentConfig& experiment, const std::shared_ptr<const TokenMixer>& mixer,
-                                  const std::string& checkpoint_path, mx::StreamOrDevice stream) {
-  if (checkpoint_path.empty()) {
-    ImportedGpt2 imported = load_gpt2_with_mixer(experiment, *mixer, stream);
-    return {{imported.architecture, mixer}, std::move(imported.parameters)};
-  }
-  TrainingCheckpoint checkpoint = load_training_checkpoint(checkpoint_path);
-  const Gpt2Architecture architecture =
-      read_gpt2_architecture(checkpoint.parameters, require_gpt2_source(experiment).head_count);
-  return {{architecture, mixer}, std::move(checkpoint.parameters)};
-}
-
 // References are plain softmax attention (pretrained or a control checkpoint). They are built from an
 // empty methods map so that a re-learned-softmax subject's `methods.softmax` section cannot re-initialize them.
 std::vector<ProbeReferenceModel> load_references(const ExperimentConfig& experiment,
@@ -51,14 +30,14 @@ std::vector<ProbeReferenceModel> load_references(const ExperimentConfig& experim
   const std::shared_ptr<const TokenMixer> softmax_mixer = make_token_mixer("softmax", {});
   std::vector<ProbeReferenceModel> references;
   for (const ReferenceModelConfig& reference : position_loss.references) {
-    LoadedProbeModel model = load_probe_model(experiment, softmax_mixer, reference.checkpoint_path, stream);
+    LoadedModel model = load_model(experiment, softmax_mixer, reference.checkpoint_path, stream);
     references.push_back({reference.label, std::move(model.spec), std::move(model.parameters)});
   }
   return references;
 }
 
 // Heartbeats stay on stdout; the Markdown is appended to `outcome` and printed once at the end.
-void run_induction_section(const ProbeSuiteConfig& suite, const LoadedProbeModel& subject,
+void run_induction_section(const ProbeSuiteConfig& suite, const LoadedModel& subject,
                            const std::filesystem::path& output_directory, std::ostream& output,
                            mx::StreamOrDevice stream, ProbeSuiteOutcome& outcome) {
   const std::vector<InductionResult> induction_rows =
@@ -76,7 +55,7 @@ void run_induction_section(const ProbeSuiteConfig& suite, const LoadedProbeModel
 // The gate asks whether MQAR on GPT-2 can measure recall at all, so only the pretrained teacher's
 // accuracy answers it (#25); applied to a converted model, a low score would wrongly blame the probe.
 void run_mqar_section(const ExperimentConfig& experiment, const ProbeSuiteConfig& suite,
-                      const LoadedProbeModel& subject, const std::filesystem::path& output_directory,
+                      const LoadedModel& subject, const std::filesystem::path& output_directory,
                       std::ostream& output, mx::StreamOrDevice stream, ProbeSuiteOutcome& outcome) {
   const std::vector<MqarResult> mqar_rows =
       run_mqar_probe(subject.spec, subject.parameters, *suite.mqar, suite.seed, output, stream);
@@ -88,13 +67,11 @@ void run_mqar_section(const ExperimentConfig& experiment, const ProbeSuiteConfig
 }
 
 void run_position_loss_section(const ExperimentConfig& experiment, const ProbeSuiteConfig& suite,
-                               const LoadedProbeModel& subject, const std::filesystem::path& output_directory,
+                               const LoadedModel& subject, const std::filesystem::path& output_directory,
                                std::ostream& output, mx::StreamOrDevice stream, ProbeSuiteOutcome& outcome) {
   const PositionLossProbeConfig& position_loss = *suite.position_loss;
   const TokenBlocks blocks = load_token_blocks(require_token_data(experiment).tokens_path);
-  const mx::array& split_blocks = position_loss.split == "train"        ? blocks.train
-                                  : position_loss.split == "validation" ? blocks.validation
-                                                                        : blocks.test;
+  const mx::array& split_blocks = select_token_split(blocks, position_loss.split);
   const std::vector<ProbeReferenceModel> references = load_references(experiment, position_loss, stream);
   const PositionLossReport report =
       measure_position_loss(subject.spec, subject.parameters, references, split_blocks,
@@ -116,8 +93,8 @@ ProbeSuiteOutcome run_probe_suite(const ExperimentConfig& experiment, std::ostre
   const ProbeSuiteConfig& suite = require_probes(experiment);
   const std::filesystem::path output_directory(suite.output_directory);
   std::filesystem::create_directories(output_directory);
-  const LoadedProbeModel subject =
-      load_probe_model(experiment, mixer_for_experiment(experiment, suite.mixer_name), suite.checkpoint_path, device);
+  const LoadedModel subject =
+      load_model(experiment, mixer_for_experiment(experiment, suite.mixer_name), suite.checkpoint_path, device);
   ProbeSuiteOutcome outcome;
   const std::string weights_description = suite.checkpoint_path.empty() ? "pretrained weights" : suite.checkpoint_path;
   outcome.markdown = "# Probes: " + suite.mixer_name + " (" + weights_description + ")\n\n";

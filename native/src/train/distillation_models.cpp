@@ -17,19 +17,9 @@ namespace mixbench {
 
 namespace {
 
-void evaluate_all(const NamedParameters& parameters) {
-  std::vector<mx::array> tensors;
-  tensors.reserve(parameters.size());
-  for (const auto& [parameter_name, parameter] : parameters) {
-    tensors.push_back(parameter);
-  }
-  mx::eval(tensors);
-}
-
 ImportedGpt2 load_checkpoint_model(const std::string& checkpoint_path, int head_count) {
-  TrainingCheckpoint checkpoint = load_training_checkpoint(checkpoint_path);
   ImportedGpt2 loaded;
-  loaded.parameters = std::move(checkpoint.parameters);
+  loaded.parameters = load_checkpoint_parameters(checkpoint_path);
   loaded.architecture = read_gpt2_architecture(loaded.parameters, head_count);
   return loaded;
 }
@@ -48,7 +38,7 @@ DistillationModel load_teacher(const ExperimentConfig& experiment, const Distill
     // The softmax transplant only checks shapes, so a non-softmax checkpoint fails here.
     teacher_mixer->transplant_block(teacher.parameters, layer_index, teacher.architecture, stream);
   }
-  evaluate_all(teacher.parameters);
+  evaluate_named_parameters(teacher.parameters);
   return DistillationModel{Gpt2ModelSpec{teacher.architecture, teacher_mixer}, std::move(teacher.parameters)};
 }
 
@@ -69,7 +59,7 @@ DistillationModel load_student(const ExperimentConfig& experiment, const Distill
     reinitialize_mixer_parameters(student_parameters, distillation.student.reinitialize_mixer_std, distillation.seed,
                                   stream);
   }
-  evaluate_all(student_parameters);
+  evaluate_named_parameters(student_parameters);
   return DistillationModel{Gpt2ModelSpec{teacher.spec.architecture, student_mixer}, std::move(student_parameters)};
 }
 

@@ -14,6 +14,7 @@
 #include "mixbench/measured_layer.hpp"
 #include "mixbench/mixer_registry.hpp"
 #include "mixbench/progress_reporter.hpp"
+#include "mixbench/report_file.hpp"
 #include "mixbench/scaling_report.hpp"
 
 namespace mx = mlx::core;
@@ -104,8 +105,11 @@ ScalingMeasurement time_case(const ScalingCaseConfig& scaling_case, const Scalin
     parameter_names.push_back(parameter_name);
     primals.push_back(parameter);
   }
+  mx::array cotangent = scaled_normal(hidden_shape, 1.0f, 4, stream);
+  primals.push_back(cotangent);
   mx::eval(primals);
-  const MixerProbeLoss loss(mixer, architecture, parameter_names, scaled_normal(hidden_shape, 1.0f, 4, stream), stream);
+  primals.pop_back();
+  const MixerProbeLoss loss(mixer, architecture, parameter_names, std::move(cotangent), stream);
   std::vector<int> argument_numbers(primals.size());
   std::iota(argument_numbers.begin(), argument_numbers.end(), 0);
   const mx::ValueAndGradFn differentiated =
@@ -118,6 +122,7 @@ ScalingMeasurement time_case(const ScalingCaseConfig& scaling_case, const Scalin
   for (int warmup_index = 0; warmup_index < benchmark.warmup_runs; ++warmup_index) {
     seconds_for_one_pass(loss_and_grads, primals);
   }
+  mx::clear_cache();
   mx::reset_peak_memory();
   std::vector<double> run_seconds;
   for (int run_index = 0; run_index < benchmark.timed_runs; ++run_index) {
@@ -193,9 +198,9 @@ std::vector<ScalingMeasurement> run_scaling_benchmark(const ExperimentConfig& ex
   const std::filesystem::path output_directory(benchmark.output_directory);
   std::filesystem::create_directories(output_directory);
   const std::string device_name = device.type == mx::Device::gpu ? "gpu" : "cpu";
-  std::ofstream(output_directory / "scaling.csv") << scaling_csv(measurements);
+  write_report_file(output_directory / "scaling.csv", scaling_csv(measurements));
   const std::string summary = scaling_markdown(measurements, benchmark.cases, device_name);
-  std::ofstream(output_directory / "scaling.md") << summary;
+  write_report_file(output_directory / "scaling.md", summary);
   write_progress_line(output, summary);
   return measurements;
 }

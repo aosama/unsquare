@@ -322,18 +322,10 @@ LeakageReport run_leakage_probe(const ExperimentConfig& experiment, std::ostream
   apply_compute_config(experiment);
   const mx::Device device = device_of(experiment);
   const LeakageProbeConfig& leakage = require_leakage(experiment);
-  const std::shared_ptr<const TokenMixer> mixer = mixer_for_experiment(experiment, leakage.mixer_name);
-  ImportedGpt2 model;
-  if (leakage.checkpoint_path.empty()) {
-    model = load_gpt2_with_mixer(experiment, *mixer, device);
-  } else {
-    model.parameters = load_training_checkpoint(leakage.checkpoint_path).parameters;
-    model.architecture = read_gpt2_architecture(model.parameters, require_gpt2_source(experiment).head_count);
-  }
+  const LoadedModel model =
+      load_model(experiment, mixer_for_experiment(experiment, leakage.mixer_name), leakage.checkpoint_path, device);
   const TokenBlocks blocks = load_token_blocks(require_token_data(experiment).tokens_path);
-  const mx::array& split_blocks = leakage.split == "train"        ? blocks.train
-                                  : leakage.split == "validation" ? blocks.validation
-                                                                  : blocks.test;
+  const mx::array& split_blocks = select_token_split(blocks, leakage.split);
   if (leakage.block_count > split_blocks.shape(0)) {
     throw std::invalid_argument("leakage block_count exceeds the " + leakage.split + " split");
   }
@@ -342,12 +334,12 @@ LeakageReport run_leakage_probe(const ExperimentConfig& experiment, std::ostream
   settings.split_position = leakage.split_position;
   settings.prefix_lengths = leakage.prefix_lengths;
   const LeakageReport report =
-      probe_leakage(Gpt2ModelSpec{model.architecture, mixer}, model.parameters, probed_blocks, settings, output, device);
+      probe_leakage(model.spec, model.parameters, probed_blocks, settings, output, device);
   // Without a checkpoint the model is GPT-2's pretrained weights warm-started into the
   // mixer: pretrained for softmax attention, an all-pass (untrained) gate for SPECTRE.
   const std::string weights_label =
       leakage.checkpoint_path.empty() ? " (Hugging Face GPT-2 weights)" : " (" + leakage.checkpoint_path + ")";
-  write_progress_line(output, format_leakage_report(mixer->name() + weights_label, report));
+  write_progress_line(output, format_leakage_report(model.spec.mixer->name() + weights_label, report));
   return report;
 }
 
