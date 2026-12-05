@@ -51,6 +51,14 @@ mx::array LayeredMixer::mix(const NamedParameters& parameters, int layer_index, 
   return mixer_for_each_layer_[layer_index]->mix(parameters, layer_index, architecture, normalized_hidden, options, stream);
 }
 
+std::optional<MixerOutputs> LayeredMixer::mix_with_pre_projection(
+    const NamedParameters& parameters, int layer_index, const Gpt2Architecture& architecture,
+    const mx::array& normalized_hidden, const Gpt2ForwardOptions& options, mx::StreamOrDevice stream) const {
+  require_layer_in_range(mixer_for_each_layer_, layer_index, architecture);
+  return mixer_for_each_layer_[layer_index]->mix_with_pre_projection(parameters, layer_index, architecture,
+                                                                     normalized_hidden, options, stream);
+}
+
 bool LayeredMixer::supports_attention_dropout() const {
   for (const std::shared_ptr<const TokenMixer>& mixer : mixer_for_each_layer_) {
     if (!mixer->supports_attention_dropout()) {
@@ -84,6 +92,14 @@ void LayeredMixer::calibrate_block(NamedParameters& parameters, int layer_index,
   require_layer_in_range(mixer_for_each_layer_, layer_index, architecture);
   mixer_for_each_layer_[layer_index]->calibrate_block(parameters, layer_index, architecture, teacher_mixer_input,
                                                       teacher_mixer_output, stream);
+}
+
+std::unique_ptr<MixerDecodeState> LayeredMixer::create_decode_state(const NamedParameters& parameters, int layer_index,
+                                                                    const Gpt2Architecture& architecture,
+                                                                    int batch_size, mx::StreamOrDevice stream) const {
+  require_layer_in_range(mixer_for_each_layer_, layer_index, architecture);
+  return mixer_for_each_layer_[layer_index]->create_decode_state(parameters, layer_index, architecture, batch_size,
+                                                                 stream);
 }
 
 int LayeredMixer::layer_count() const { return static_cast<int>(mixer_for_each_layer_.size()); }

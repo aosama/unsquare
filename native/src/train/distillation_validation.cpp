@@ -31,8 +31,9 @@ ValidationSums batch_sums(const DistillationModel& teacher, const DistillationMo
   const mx::array next_logits = mx::slice(
       student_logits, {0, 0, 0}, {batch_size, sequence_length - 1, student.spec.architecture.vocabulary_size}, stream);
   const mx::array next_tokens = mx::slice(token_ids, {0, 1}, {batch_size, sequence_length}, stream);
-  return ValidationSums{host_sum(mx::fast::cross_entropy(next_logits, next_tokens, stream), stream),
-                        host_sum(teacher_student_kl_per_position(teacher_logits, student_logits, stream), stream)};
+  return ValidationSums{
+      host_sum(mx::fast::cross_entropy(next_logits, next_tokens, stream), stream),
+      host_sum(teacher_student_kl_per_position_inference(teacher_logits, student_logits, stream), stream)};
 }
 
 void require_valid_validation_inputs(const mx::array& validation_blocks, int micro_batch) {

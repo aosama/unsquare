@@ -6,7 +6,15 @@
 #include <stdexcept>
 #include <vector>
 
+#include "mixbench/gated_deltanet/gated_delta_mixer.hpp"
+#include "mixbench/hedgehog_linear_attention/hedgehog_mixer.hpp"
+#include "mixbench/layered_mixer.hpp"
+#include "mixbench/log_linear_gated_deltanet/log_linear_gated_delta_mixer.hpp"
+#include "mixbench/sliding_window_attention/sliding_window_attention.hpp"
+#include "mixbench/softmax_attention/softmax_attention.hpp"
+#include "mixbench/transplant.hpp"
 #include "mlx_test_support.hpp"
+#include "tiny_gpt2.hpp"
 #include "tiny_probe_model.hpp"
 
 namespace {
@@ -115,6 +123,66 @@ TEST_P(TextGeneration, should_reproduce_top_k_sampling_from_the_same_seed) {
   const auto first = generate_with(model, {3, 1}, 6, top_k_sampling(8, 2.0), 77, GetParam());
   const auto second = generate_with(model, {3, 1}, 6, top_k_sampling(8, 2.0), 77, GetParam());
   EXPECT_EQ(first.token_ids, second.token_ids);
+}
+
+TEST_P(TextGeneration, should_match_full_forward_logits_via_incremental_decode_session_across_mixers) {
+  mixbench::testing::TinyGpt2Shape shape;
+  shape.layer_count = 2;
+  shape.context_length = 12;
+  const mixbench::NamedParameters base_weights = mixbench::testing::make_tiny_hugging_face_weights(shape, 19, GetParam());
+
+  auto softmax_mixer = std::make_shared<mixbench::softmax_attention::SoftmaxAttentionMixer>();
+  mixbench::sliding_window_attention::SlidingWindowSettings window_settings;
+  window_settings.window_size = 3;
+  window_settings.sink_token_count = 2;
+  auto window_mixer = std::make_shared<mixbench::sliding_window_attention::SlidingWindowAttentionMixer>(window_settings);
+
+  mixbench::hedgehog_linear_attention::HedgehogSettings hedgehog_settings;
+  hedgehog_settings.window_size = 3;
+  hedgehog_settings.sink_token_count = 2;
+  auto hedgehog_mixer = std::make_shared<mixbench::hedgehog_linear_attention::HedgehogMixer>(hedgehog_settings);
+
+  mixbench::gated_deltanet::GatedDeltaSettings gd_settings;
+  gd_settings.chunk_size = 4;
+  auto gd_mixer = std::make_shared<mixbench::gated_deltanet::GatedDeltaMixer>(gd_settings);
+
+  mixbench::log_linear_gated_deltanet::LogLinearGatedDeltaSettings ll_settings;
+  ll_settings.gated_delta.chunk_size = 4;
+  ll_settings.max_sequence_length = 16;
+  auto ll_mixer = std::make_shared<mixbench::log_linear_gated_deltanet::LogLinearGatedDeltaMixer>(ll_settings);
+
+  auto hybrid_mixer = std::make_shared<mixbench::LayeredMixer>(
+      std::vector<std::shared_ptr<const mixbench::TokenMixer>>{gd_mixer, window_mixer});
+
+  const std::vector<std::shared_ptr<const mixbench::TokenMixer>> mixers = {
+      softmax_mixer, window_mixer, hedgehog_mixer, gd_mixer, ll_mixer, hybrid_mixer};
+  const std::vector<std::int32_t> tokens = {1, 5, 3, 9, 2, 7, 4, 8, 6};
+
+  for (const auto& mixer : mixers) {
+    const mixbench::ImportedGpt2 transplanted =
+        mixbench::transplant_mixers(base_weights, shape.head_count, *mixer, GetParam());
+    const mixbench::Gpt2ModelSpec spec{transplanted.architecture, mixer};
+    const mx::array full_logits = mixbench::gpt2_logits(
+        spec, transplanted.parameters,
+        mx::copy(mx::array(tokens.begin(), {1, static_cast<int>(tokens.size())}, mx::int32), GetParam()),
+        mixbench::Gpt2ForwardOptions{}, GetParam());
+    const std::vector<float> full_host = mixbench::testing::to_host_floats(full_logits);
+
+    auto session = mixbench::Gpt2DecodeSession::create(spec, transplanted.parameters, 1, GetParam());
+    ASSERT_NE(session, nullptr) << mixer->name();
+    EXPECT_GT(session->total_state_bytes(), 0U) << mixer->name();
+
+    const int vocab = spec.architecture.vocabulary_size;
+    for (std::size_t pos = 0; pos < tokens.size(); ++pos) {
+      const mx::array step_token = mx::copy(mx::array({tokens[pos]}, {1, 1}, mx::int32), GetParam());
+      const std::vector<float> step_host = mixbench::testing::to_host_floats(session->step_logits(step_token));
+      ASSERT_EQ(static_cast<int>(step_host.size()), vocab);
+      for (int v = 0; v < vocab; ++v) {
+        EXPECT_NEAR(step_host[static_cast<std::size_t>(v)], full_host[pos * vocab + static_cast<std::size_t>(v)], 2e-4f)
+            << mixer->name() << " pos=" << pos << " v=" << v;
+      }
+    }
+  }
 }
 
 MIXBENCH_INSTANTIATE_DEVICE_TESTS(TextGeneration);

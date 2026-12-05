@@ -54,8 +54,8 @@ mx::array reference_kl_by_position(const mx::array& reference_logits, const mx::
   if (reference_logits.ndim() != 3 || subject_logits.ndim() != 3) {
     throw std::invalid_argument("the position-loss KL needs (batch, tokens, vocabulary) logits");
   }
-  return teacher_student_kl_per_position(predicting_logits(reference_logits, stream),
-                                         predicting_logits(subject_logits, stream), stream);
+  return teacher_student_kl_per_position_inference(predicting_logits(reference_logits, stream),
+                                                   predicting_logits(subject_logits, stream), stream);
 }
 
 std::string bucket_label(int first_position, int stop_position) {

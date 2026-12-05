@@ -33,6 +33,11 @@ class LayeredMixer : public TokenMixer {
   mlx::core::array mix(const NamedParameters& parameters, int layer_index, const Gpt2Architecture& architecture,
                        const mlx::core::array& normalized_hidden, const Gpt2ForwardOptions& options,
                        mlx::core::StreamOrDevice stream) const override;
+  std::optional<MixerOutputs> mix_with_pre_projection(const NamedParameters& parameters, int layer_index,
+                                                      const Gpt2Architecture& architecture,
+                                                      const mlx::core::array& normalized_hidden,
+                                                      const Gpt2ForwardOptions& options,
+                                                      mlx::core::StreamOrDevice stream) const override;
 
   // True only when every layer's mixer has attention weights: a non-zero
   // attention dropout would otherwise be silently ignored by the other layers.
@@ -46,6 +51,9 @@ class LayeredMixer : public TokenMixer {
   void calibrate_block(NamedParameters& parameters, int layer_index, const Gpt2Architecture& architecture,
                        const mlx::core::array& teacher_mixer_input, const mlx::core::array& teacher_mixer_output,
                        mlx::core::StreamOrDevice stream) const override;
+  std::unique_ptr<MixerDecodeState> create_decode_state(const NamedParameters& parameters, int layer_index,
+                                                        const Gpt2Architecture& architecture, int batch_size,
+                                                        mlx::core::StreamOrDevice stream) const override;
 
   int layer_count() const;
   const TokenMixer& mixer_for_layer(int layer_index) const;

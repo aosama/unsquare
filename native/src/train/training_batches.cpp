@@ -1,5 +1,6 @@
 #include "mixbench/training_batches.hpp"
 
+#include <mutex>
 #include <stdexcept>
 #include <string>
 
@@ -41,6 +42,22 @@ void validate_batch_counts(const mx::array& train_blocks, int completed_steps, i
   }
 }
 
+// Caches the most recent epoch's block permutation so WikiText-103 (115k+ blocks)
+// is shuffled once per epoch rather than re-running Fisher-Yates on every step.
+std::vector<int> cached_epoch_block_order(int block_count, std::uint32_t epoch_seed) {
+  static std::mutex cache_mutex;
+  static int cached_block_count = -1;
+  static std::uint32_t cached_seed = 0;
+  static std::vector<int> cached_order;
+  const std::lock_guard<std::mutex> lock(cache_mutex);
+  if (cached_block_count != block_count || cached_seed != epoch_seed) {
+    cached_order = seeded_block_order(block_count, epoch_seed);
+    cached_block_count = block_count;
+    cached_seed = epoch_seed;
+  }
+  return cached_order;
+}
+
 }  // namespace
 
 std::uint32_t seed_for_counter(SeedPurpose purpose, int seed, int counter) {
@@ -80,7 +97,7 @@ std::vector<mx::array> micro_batches_for_step(const mx::array& train_blocks, int
   const int epoch = completed_steps / epoch_step_count;
   const int step_in_epoch = completed_steps % epoch_step_count;
   const std::vector<int> block_order =
-      seeded_block_order(train_blocks.shape(0), epoch_block_order_seed(selection.seed, epoch));
+      cached_epoch_block_order(train_blocks.shape(0), epoch_block_order_seed(selection.seed, epoch));
   const int effective_batch = selection.micro_batch * selection.accumulation_steps;
   const int first_block = step_in_epoch * effective_batch;
   std::vector<mx::array> micro_batches;
@@ -93,6 +110,22 @@ std::vector<mx::array> micro_batches_for_step(const mx::array& train_blocks, int
     micro_batches.push_back(gather_token_blocks(train_blocks, block_indices, stream));
   }
   return micro_batches;
+}
+
+// Caches the most recent epoch's block permutation so WikiText-103 (115k+ blocks)
+// is shuffled once per epoch rather than re-running Fisher-Yates on every step.
+std::vector<int> cached_epoch_block_order(int block_count, std::uint32_t epoch_seed) {
+  static std::mutex cache_mutex;
+  static int cached_block_count = -1;
+  static std::uint32_t cached_seed = 0;
+  static std::vector<int> cached_order;
+  const std::lock_guard<std::mutex> lock(cache_mutex);
+  if (cached_block_count != block_count || cached_seed != epoch_seed) {
+    cached_order = seeded_block_order(block_count, epoch_seed);
+    cached_block_count = block_count;
+    cached_seed = epoch_seed;
+  }
+  return cached_order;
 }
 
 }  // namespace mixbench

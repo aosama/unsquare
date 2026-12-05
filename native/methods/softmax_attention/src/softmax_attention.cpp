@@ -85,6 +85,12 @@ void SoftmaxAttentionMixer::transplant_block(NamedParameters& parameters, int la
 mx::array SoftmaxAttentionMixer::mix(const NamedParameters& parameters, int layer_index,
                                      const Gpt2Architecture& architecture, const mx::array& normalized_hidden,
                                      const Gpt2ForwardOptions& options, mx::StreamOrDevice stream) const {
+  return mix_with_pre_projection(parameters, layer_index, architecture, normalized_hidden, options, stream)->output;
+}
+
+std::optional<MixerOutputs> SoftmaxAttentionMixer::mix_with_pre_projection(
+    const NamedParameters& parameters, int layer_index, const Gpt2Architecture& architecture,
+    const mx::array& normalized_hidden, const Gpt2ForwardOptions& options, mx::StreamOrDevice stream) const {
   const AttentionProjectionTensors projections =
       require_attention_projections(parameters, layer_index, architecture.d_model);
   const AttentionHeads attention_heads = project_attention_heads(
@@ -92,13 +98,89 @@ mx::array SoftmaxAttentionMixer::mix(const NamedParameters& parameters, int laye
       stream);
   const mx::array mixed_heads =
       causal_attention_over_heads(attention_heads, options.attention_dropout_probability, options.is_training, stream);
-  return project_attention_output(mixed_heads, projections, options.residual_dropout_probability, options.is_training,
-                                  stream);
+  const mx::array pre_projection = merge_attention_heads(mixed_heads, stream);
+  const mx::array attended = affine(pre_projection, projections.output_weight, projections.output_bias, stream);
+  return MixerOutputs{pre_projection, apply_dropout(attended, options.residual_dropout_probability, options.is_training, stream)};
 }
 
 bool SoftmaxAttentionMixer::supports_attention_dropout() const { return true; }
 
 bool SoftmaxAttentionMixer::claims_causality() const { return true; }
+
+namespace {
+
+class SoftmaxKvDecodeState : public MixerDecodeState {
+ public:
+  SoftmaxKvDecodeState(mx::array qkv_weight, mx::array qkv_bias, mx::array output_weight, mx::array output_bias,
+                       int batch_size, int head_count, int head_width, int context_length, mx::StreamOrDevice stream)
+      : qkv_weight_(std::move(qkv_weight)),
+        qkv_bias_(std::move(qkv_bias)),
+        output_weight_(std::move(output_weight)),
+        output_bias_(std::move(output_bias)),
+        batch_size_(batch_size),
+        head_count_(head_count),
+        head_width_(head_width),
+        context_length_(context_length),
+        stream_(stream),
+        key_cache_(mx::zeros({batch_size, head_count, context_length, head_width}, mx::float32, stream)),
+        value_cache_(mx::zeros({batch_size, head_count, context_length, head_width}, mx::float32, stream)) {}
+
+  mx::array step(const mx::array& normalized_hidden_token) override {
+    if (tokens_seen_ >= context_length_) {
+      throw std::invalid_argument("softmax KV cache reached context length");
+    }
+    const mx::array token_seq = mx::expand_dims(normalized_hidden_token, 1, stream_);  // (B, 1, d_model)
+    const AttentionHeads heads = project_attention_heads(qkv_weight_, qkv_bias_, token_seq, head_count_, stream_);
+    const mx::Shape slot_start{0, 0, tokens_seen_, 0};
+    const mx::Shape slot_stop{batch_size_, head_count_, tokens_seen_ + 1, head_width_};
+    key_cache_ = mx::slice_update(key_cache_, heads.keys, slot_start, slot_stop, stream_);
+    value_cache_ = mx::slice_update(value_cache_, heads.values, slot_start, slot_stop, stream_);
+    ++tokens_seen_;
+    const mx::array active_keys =
+        mx::slice(key_cache_, {0, 0, 0, 0}, {batch_size_, head_count_, tokens_seen_, head_width_}, stream_);
+    const mx::array active_values =
+        mx::slice(value_cache_, {0, 0, 0, 0}, {batch_size_, head_count_, tokens_seen_, head_width_}, stream_);
+    const float scale = 1.0f / std::sqrt(static_cast<float>(head_width_));
+    const mx::array scores = mx::multiply(mx::matmul(heads.queries, mx::swapaxes(active_keys, -1, -2, stream_), stream_),
+                                          mx::array(scale, heads.queries.dtype()), stream_);
+    const mx::array weights = mx::softmax(scores, -1, /*precise=*/true, stream_);
+    const mx::array mixed = mx::matmul(weights, active_values, stream_);
+    const mx::array merged = mx::squeeze(merge_attention_heads(mixed, stream_), 1, stream_);
+    return affine(merged, output_weight_, output_bias_, stream_);
+  }
+
+  std::vector<mx::array> state_tensors() const override { return {key_cache_, value_cache_}; }
+  int tokens_seen() const override { return tokens_seen_; }
+
+ private:
+  mx::array qkv_weight_;
+  mx::array qkv_bias_;
+  mx::array output_weight_;
+  mx::array output_bias_;
+  int batch_size_;
+  int head_count_;
+  int head_width_;
+  int context_length_;
+  mx::StreamOrDevice stream_;
+  int tokens_seen_ = 0;
+  mx::array key_cache_;
+  mx::array value_cache_;
+};
+
+}  // namespace
+
+std::unique_ptr<MixerDecodeState> SoftmaxAttentionMixer::create_decode_state(const NamedParameters& parameters,
+                                                                             int layer_index,
+                                                                             const Gpt2Architecture& architecture,
+                                                                             int batch_size,
+                                                                             mx::StreamOrDevice stream) const {
+  const int head_width = require_head_width(architecture.d_model, architecture.head_count);
+  const AttentionProjectionTensors projections =
+      require_attention_projections(parameters, layer_index, architecture.d_model);
+  return std::make_unique<SoftmaxKvDecodeState>(
+      projections.query_key_value_weight, projections.query_key_value_bias, projections.output_weight,
+      projections.output_bias, batch_size, architecture.head_count, head_width, architecture.context_length, stream);
+}
 
 std::shared_ptr<const TokenMixer> make_softmax_attention_mixer(const MethodSections& method_sections) {
   const auto section = method_sections.find("softmax");

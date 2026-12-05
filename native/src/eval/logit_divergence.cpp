@@ -26,6 +26,16 @@ mx::array float32_log_softmax(const mx::array& logits, mx::StreamOrDevice stream
 
 }  // namespace
 
+mx::array teacher_student_kl_per_position_inference(const mx::array& teacher_logits, const mx::array& student_logits,
+                                                    mx::StreamOrDevice stream) {
+  validate_logit_pair(teacher_logits, student_logits);
+  const mx::array teacher_log_probabilities = float32_log_softmax(teacher_logits, stream);
+  const mx::array teacher_probabilities = mx::exp(teacher_log_probabilities, stream);
+  const mx::array student_log_probabilities = float32_log_softmax(student_logits, stream);
+  const mx::array log_ratio = mx::subtract(teacher_log_probabilities, student_log_probabilities, stream);
+  return mx::sum(mx::multiply(teacher_probabilities, log_ratio, stream), -1, /*keepdims=*/false, stream);
+}
+
 mx::array teacher_student_kl_per_position(const mx::array& teacher_logits, const mx::array& student_logits,
                                           mx::StreamOrDevice stream) {
   validate_logit_pair(teacher_logits, student_logits);

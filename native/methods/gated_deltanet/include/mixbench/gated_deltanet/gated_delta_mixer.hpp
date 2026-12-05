@@ -34,9 +34,17 @@ class GatedDeltaMixer : public TokenMixer {
   mlx::core::array mix(const NamedParameters& parameters, int layer_index, const Gpt2Architecture& architecture,
                        const mlx::core::array& normalized_hidden, const Gpt2ForwardOptions& options,
                        mlx::core::StreamOrDevice stream) const override;
+  std::optional<MixerOutputs> mix_with_pre_projection(const NamedParameters& parameters, int layer_index,
+                                                      const Gpt2Architecture& architecture,
+                                                      const mlx::core::array& normalized_hidden,
+                                                      const Gpt2ForwardOptions& options,
+                                                      mlx::core::StreamOrDevice stream) const override;
 
   bool supports_attention_dropout() const override;
   bool claims_causality() const override;
+  std::unique_ptr<MixerDecodeState> create_decode_state(const NamedParameters& parameters, int layer_index,
+                                                        const Gpt2Architecture& architecture, int batch_size,
+                                                        mlx::core::StreamOrDevice stream) const override;
   const GatedDeltaSettings& settings() const;
 
  private:

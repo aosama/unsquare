@@ -74,9 +74,13 @@ DistillationStepOutcome distillation_optimizer_step(NamedParameters& student_par
     report_micro_batch(request, micro_index, micro_batches.size());
     const MicroBatchResult micro_result =
         differentiate_micro_batch(student_parameters, micro_batches[micro_index], request, stream);
-    accumulate_logged_losses(micro_result.loss_outputs, micro_batch_count, outcome);
     add_scaled_gradient(accumulated_gradients, micro_result.gradients, micro_batch_count, stream);
-    mx::eval(accumulated_gradients);
+    // Evaluate gradients and all logged loss scalars in a single GPU sync barrier
+    // instead of flushing once per layer loss (up to 13 syncs per micro-batch).
+    std::vector<mx::array> eval_batch = accumulated_gradients;
+    eval_batch.insert(eval_batch.end(), micro_result.loss_outputs.begin() + 1, micro_result.loss_outputs.end());
+    mx::eval(eval_batch);
+    accumulate_logged_losses(micro_result.loss_outputs, micro_batch_count, outcome);
   }
   clip_gradients_by_global_norm(accumulated_gradients, static_cast<float>(request.stage->gradient_clip_norm), stream);
   apply_grouped_adamw(student_parameters, moments, accumulated_gradients, request.adamw, stream);
