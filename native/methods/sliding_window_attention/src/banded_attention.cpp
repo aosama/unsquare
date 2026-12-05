@@ -6,7 +6,6 @@
 #include <string>
 
 #include "mixbench/sliding_window_sinks.hpp"
-#include "mixbench/tiled_sequence.hpp"
 
 namespace mx = mlx::core;
 
@@ -33,13 +32,9 @@ mx::array banded_tile_attention(const softmax_attention::AttentionHeads& attenti
   const int head_width = attention_heads.queries.shape(3);
   const int visible_sink_count = std::min(sink_token_count, token_count);
   const float score_scaling_factor = 1.0f / std::sqrt(static_cast<float>(head_width));
-  const mx::array query_tiles = cut_into_tiles(attention_heads.queries, window_size, stream);
-  const mx::array key_band = with_previous_tile(cut_into_tiles(attention_heads.keys, window_size, stream), stream);
-  const mx::array value_band = with_previous_tile(cut_into_tiles(attention_heads.values, window_size, stream), stream);
-  const mx::array mixed_tiles = tiled_window_softmax_attention(
-      query_tiles, attention_heads.keys, attention_heads.values, key_band, value_band, window_size, visible_sink_count,
-      score_scaling_factor, attention_dropout_probability, is_training, stream);
-  return untile_sequence(mixed_tiles, token_count, stream);
+  return window_softmax_attention(attention_heads.queries, attention_heads.keys, attention_heads.values, window_size,
+                                  visible_sink_count, score_scaling_factor, attention_dropout_probability, is_training,
+                                  stream);
 }
 
 mx::array banded_causal_attention(const softmax_attention::AttentionHeads& attention_heads, int window_size,

@@ -119,6 +119,7 @@ add_library(mixbench_core STATIC
   src/math/causal_fft.cpp
   src/math/tiled_sequence.cpp
   src/math/sliding_window_sinks.cpp
+  src/math/flash_window_sinks_metal.cpp
   src/math/unstacked_axis.cpp
   src/math/affine.cpp
   src/params/parameter_initializers.cpp

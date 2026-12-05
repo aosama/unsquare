@@ -156,12 +156,19 @@ mx::array linear_key_features(const mx::array& key_features, const HybridChunkLa
   return mx::where(is_sink, mx::array(0.0f, key_features.dtype()), key_features, stream);
 }
 
-// gamma only applies where the linear set is non-empty; elsewhere it cancels mathematically,
-// so substituting 1 keeps w + s >= N exact and yields zero gradient for gamma there.
-mx::array effective_window_gate(const mx::array& window_gate, const mx::array& has_linear_keys,
-                                const HybridChunkLayout& layout, mx::StreamOrDevice stream) {
-  const mx::array gate_by_head = mx::reshape(window_gate, {1, layout.head_count, 1, 1, 1}, stream);
-  return mx::where(has_linear_keys, gate_by_head, mx::array(1.0f, gate_by_head.dtype()), stream);
+// gamma only applies where the linear set is non-empty (position >= w + s); elsewhere it
+// cancels mathematically, so substituting 1 keeps w + s >= N exact and yields zero gradient for gamma.
+mx::array effective_window_gate_sequence(const mx::array& window_gate, const HybridChunkLayout& layout,
+                                         mx::StreamOrDevice stream) {
+  const std::int64_t first_linear_query =
+      static_cast<std::int64_t>(layout.window_size) + layout.visible_sink_count;
+  const mx::array token_position = mx::reshape(
+      mx::astype(mx::arange(layout.token_count, mx::int32, stream), mx::int64, stream), {1, 1, layout.token_count, 1},
+      stream);
+  const mx::array has_linear =
+      mx::greater_equal(token_position, mx::array(first_linear_query, mx::int64), stream);
+  const mx::array gate_by_head = mx::reshape(window_gate, {1, layout.head_count, 1, 1}, stream);
+  return mx::where(has_linear, gate_by_head, mx::array(1.0f, gate_by_head.dtype()), stream);
 }
 
 }  // namespace
@@ -172,18 +179,14 @@ mx::array chunkwise_hybrid_attention(const mx::array& queries, const mx::array& 
                                      float window_logit_scale, mx::StreamOrDevice stream) {
   validate_inputs(queries, keys, values, query_features, key_features, window_gate, window_size, sink_token_count);
   const HybridChunkLayout layout = make_chunk_layout(queries, window_size, sink_token_count);
-  const mx::array query_chunks = cut_into_tiles(queries, layout.chunk_length, stream);
-  const mx::array value_chunks = cut_into_tiles(values, layout.chunk_length, stream);
-  const mx::array key_pairs = with_previous_tile(cut_into_tiles(keys, layout.chunk_length, stream), stream);
-  const mx::array value_pairs = with_previous_tile(value_chunks, stream);
-  const WindowedAttentionSums window =
-      tiled_window_shifted_sums(query_chunks, keys, values, key_pairs, value_pairs, layout.window_size,
-                                layout.visible_sink_count, window_logit_scale, stream);
+  const WindowedAttentionSums window = window_shifted_sums(
+      queries, keys, values, layout.window_size, layout.visible_sink_count, window_logit_scale, stream);
   // Short-circuit the linear branch when every query's entire past fits inside window + sinks.
   if (static_cast<std::int64_t>(layout.window_size) + layout.visible_sink_count >= layout.token_count) {
-    return untile_sequence(mx::divide(window.numerator, window.denominator, stream), layout.token_count, stream);
+    return mx::divide(window.numerator, window.denominator, stream);
   }
   const LinearMasks masks = make_linear_masks(layout, stream);
+  const mx::array value_chunks = cut_into_tiles(values, layout.chunk_length, stream);
   const mx::array query_feature_chunks = cut_into_tiles(query_features, layout.chunk_length, stream);
   const mx::array key_feature_chunks =
       cut_into_tiles(linear_key_features(key_features, layout, stream), layout.chunk_length, stream);
@@ -192,13 +195,16 @@ mx::array chunkwise_hybrid_attention(const mx::array& queries, const mx::array& 
       shift_tiles_forward_by_one(value_chunks, stream), masks.previous_chunk_linear, stream);
   const WindowedAttentionSums prefix_part =
       prefix_branch(query_feature_chunks, key_feature_chunks, value_chunks, stream);
-  const mx::array gate = effective_window_gate(window_gate, masks.has_linear_keys, layout, stream);
-  const mx::array numerator = mx::add(mx::add(mx::multiply(gate, window.numerator, stream), pair_part.numerator, stream),
-                                      prefix_part.numerator, stream);
-  const mx::array denominator =
-      mx::add(mx::add(mx::multiply(gate, window.denominator, stream), pair_part.denominator, stream),
-              prefix_part.denominator, stream);
-  return untile_sequence(mx::divide(numerator, denominator, stream), layout.token_count, stream);
+  const mx::array gate = effective_window_gate_sequence(window_gate, layout, stream);
+  const mx::array pair_numerator = untile_sequence(pair_part.numerator, layout.token_count, stream);
+  const mx::array prefix_numerator = untile_sequence(prefix_part.numerator, layout.token_count, stream);
+  const mx::array pair_denominator = untile_sequence(pair_part.denominator, layout.token_count, stream);
+  const mx::array prefix_denominator = untile_sequence(prefix_part.denominator, layout.token_count, stream);
+  const mx::array numerator =
+      mx::add(mx::add(mx::multiply(gate, window.numerator, stream), pair_numerator, stream), prefix_numerator, stream);
+  const mx::array denominator = mx::add(
+      mx::add(mx::multiply(gate, window.denominator, stream), pair_denominator, stream), prefix_denominator, stream);
+  return mx::divide(numerator, denominator, stream);
 }
 
 mx::array hedgehog_attention(const mx::array& queries, const mx::array& keys, const mx::array& values,

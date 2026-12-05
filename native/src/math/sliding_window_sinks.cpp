@@ -5,6 +5,8 @@
 #include <string>
 
 #include "mixbench/dropout.hpp"
+#include "mixbench/tiled_sequence.hpp"
+#include "flash_window_sinks_metal.hpp"
 
 namespace mx = mlx::core;
 
@@ -79,6 +81,42 @@ mx::array window_sink_visibility_mask(int tile_count, int tile_length, int windo
   const mx::array sink_position =
       mx::reshape(mx::arange(visible_sink_count, mx::int32, stream), {1, 1, visible_sink_count}, stream);
   return mx::greater_equal(mx::subtract(query_position, sink_position, stream), mx::array(window_size), stream);
+}
+
+mx::array window_softmax_attention(const mx::array& queries, const mx::array& keys, const mx::array& values,
+                                   int window_size, int visible_sink_count, float logit_scale,
+                                   float attention_dropout_probability, bool is_training, mx::StreamOrDevice stream) {
+  const bool has_active_dropout = is_training && attention_dropout_probability > 0.0f;
+  if (!has_active_dropout &&
+      can_use_flash_window_sinks_metal(queries, keys, values, window_size, visible_sink_count, stream)) {
+    return flash_window_softmax_attention_metal(queries, keys, values, window_size, visible_sink_count, logit_scale,
+                                                stream);
+  }
+  const int token_count = queries.shape(2);
+  const mx::array query_tiles = cut_into_tiles(queries, window_size, stream);
+  const mx::array key_band = with_previous_tile(cut_into_tiles(keys, window_size, stream), stream);
+  const mx::array value_band = with_previous_tile(cut_into_tiles(values, window_size, stream), stream);
+  const mx::array mixed_tiles = tiled_window_softmax_attention(
+      query_tiles, keys, values, key_band, value_band, window_size, visible_sink_count, logit_scale,
+      attention_dropout_probability, is_training, stream);
+  return untile_sequence(mixed_tiles, token_count, stream);
+}
+
+WindowedAttentionSums window_shifted_sums(const mx::array& queries, const mx::array& keys, const mx::array& values,
+                                          int window_size, int visible_sink_count, float logit_scale,
+                                          mx::StreamOrDevice stream) {
+  if (can_use_flash_window_sinks_metal(queries, keys, values, window_size, visible_sink_count, stream)) {
+    return flash_window_shifted_sums_metal(queries, keys, values, window_size, visible_sink_count, logit_scale, stream);
+  }
+  const int token_count = queries.shape(2);
+  const int chunk_length = std::min(window_size, token_count);
+  const mx::array query_tiles = cut_into_tiles(queries, chunk_length, stream);
+  const mx::array key_band = with_previous_tile(cut_into_tiles(keys, chunk_length, stream), stream);
+  const mx::array value_band = with_previous_tile(cut_into_tiles(values, chunk_length, stream), stream);
+  const WindowedAttentionSums tiled = tiled_window_shifted_sums(
+      query_tiles, keys, values, key_band, value_band, window_size, visible_sink_count, logit_scale, stream);
+  return WindowedAttentionSums{untile_sequence(tiled.numerator, token_count, stream),
+                               untile_sequence(tiled.denominator, token_count, stream)};
 }
 
 WindowedAttentionSums tiled_window_shifted_sums(const mx::array& query_tiles, const mx::array& keys,

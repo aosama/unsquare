@@ -36,6 +36,21 @@ mlx::core::array window_band_visibility_mask(int tile_count, int tile_length, in
 mlx::core::array window_sink_visibility_mask(int tile_count, int tile_length, int window_size, int visible_sink_count,
                                              mlx::core::StreamOrDevice stream = {});
 
+// Sequence-level sliding window + optional sinks returning normalized softmax attention
+// (B, H, N, d). Uses the fused Flash Metal kernel on GPU when no training dropout is active,
+// falling back to the tiled implementation otherwise.
+mlx::core::array window_softmax_attention(const mlx::core::array& queries, const mlx::core::array& keys,
+                                          const mlx::core::array& values, int window_size, int visible_sink_count,
+                                          float logit_scale, float attention_dropout_probability, bool is_training,
+                                          mlx::core::StreamOrDevice stream = {});
+
+// Sequence-level sliding window + optional sinks returning unnormalized shifted-exponential
+// sums (B, H, N, d) and (B, H, N, 1) for hybrid mixers like Hedgehog. Uses the fused Flash
+// Metal kernel on GPU when supported, falling back to the tiled implementation otherwise.
+WindowedAttentionSums window_shifted_sums(const mlx::core::array& queries, const mlx::core::array& keys,
+                                          const mlx::core::array& values, int window_size, int visible_sink_count,
+                                          float logit_scale, mlx::core::StreamOrDevice stream = {});
+
 // Block-banded sliding window + optional sinks returning unnormalized shifted-exponential
 // sums over each tile (for hybrid mixers like Hedgehog Eq. 6).
 WindowedAttentionSums tiled_window_shifted_sums(const mlx::core::array& query_tiles, const mlx::core::array& keys,
