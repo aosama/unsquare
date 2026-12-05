@@ -36,6 +36,9 @@ double read_optional_double(const YAML::Node& section, const std::string& sectio
 std::string read_optional_text(const YAML::Node& section, const std::string& section_name, const char* key_name,
                                const std::string& fallback);
 
+// An integer >= 0; the optional form returns the fallback when the key is absent.
+int read_optional_non_negative_int(const YAML::Node& section, const std::string& section_name, const char* key_name,
+                                   int fallback);
 // An integer >= 1; the optional form returns the fallback when the key is absent.
 int read_positive_int(const YAML::Node& section, const std::string& section_name, const char* key_name);
 int read_optional_positive_int(const YAML::Node& section, const std::string& section_name, const char* key_name,

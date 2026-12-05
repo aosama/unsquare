@@ -1,6 +1,7 @@
 #include "mixbench/experiment_config.hpp"
 
 #include <array>
+#include <cmath>
 #include <map>
 #include <fstream>
 #include <sstream>
@@ -122,7 +123,12 @@ int read_int(const YAML::Node& section, const char* section_name, const char* ke
 double read_double(const YAML::Node& section, const char* section_name, const char* key_name) {
   const YAML::Node key_node = require_key(section, section_name, key_name);
   try {
-    return key_node.as<double>();
+    const double parsed = key_node.as<double>();
+    if (!std::isfinite(parsed)) {
+      throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be a finite number, got '" +
+                                  scalar_text(key_node) + "'");
+    }
+    return parsed;
   } catch (const YAML::Exception&) {
     throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be a number, got '" +
                                 scalar_text(key_node) + "'");

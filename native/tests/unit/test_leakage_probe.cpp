@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -84,6 +86,26 @@ TEST(LeakageVerdict, should_classify_each_failure_without_reading_the_printed_te
   EXPECT_EQ(mixbench::classify_leakage(tail_report), mixbench::LeakageVerdict::FutureTailMovesPast);
   EXPECT_EQ(mixbench::classify_leakage(position0_report), mixbench::LeakageVerdict::ReadsFutureAtPositionZero);
   EXPECT_EQ(mixbench::classify_leakage(prefix_report), mixbench::LeakageVerdict::NotPrefixConsistent);
+}
+
+TEST(LeakageVerdict, should_reject_non_finite_metrics_instead_of_calling_them_causal_consistent) {
+  const double quiet_nan = std::numeric_limits<double>::quiet_NaN();
+  const double positive_inf = std::numeric_limits<double>::infinity();
+  for (const double bad_reading : {quiet_nan, positive_inf}) {
+    mixbench::LeakageReport bad_tail = honest_report();
+    bad_tail.future_logit_change = bad_reading;
+    EXPECT_EQ(mixbench::classify_leakage(bad_tail), mixbench::LeakageVerdict::NonFiniteOutput);
+    EXPECT_FALSE(mixbench::is_causal_consistent(bad_tail));
+    EXPECT_EQ(mixbench::leakage_verdict(bad_tail).rfind("NON-FINITE", 0), 0u);
+
+    mixbench::LeakageReport bad_pos0 = honest_report();
+    bad_pos0.position0_loss = bad_reading;
+    EXPECT_EQ(mixbench::classify_leakage(bad_pos0), mixbench::LeakageVerdict::NonFiniteOutput);
+
+    mixbench::LeakageReport bad_prefix = honest_report();
+    bad_prefix.prefix_logit_change = bad_reading;
+    EXPECT_EQ(mixbench::classify_leakage(bad_prefix), mixbench::LeakageVerdict::NonFiniteOutput);
+  }
 }
 
 TEST(LeakageVerdict, should_print_every_test_and_the_verdict) {

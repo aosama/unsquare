@@ -17,8 +17,8 @@ void validate_convolution_operands(const mx::array& values, const mx::array& ker
   if (values.shape() != kernels.shape()) {
     throw std::invalid_argument("values and kernels must have the same (B, L, D) shape");
   }
-  if (values.shape(1) < 1) {
-    throw std::invalid_argument("the sequence length must be >= 1");
+  if (values.shape(0) < 1 || values.shape(1) < 1 || values.shape(2) < 1) {
+    throw std::invalid_argument("batch size, sequence length, and channel count must all be >= 1");
   }
 }
 

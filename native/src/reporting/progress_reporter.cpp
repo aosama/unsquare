@@ -1,7 +1,9 @@
 #include "mixbench/progress_reporter.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
+#include <cstdint>
 #include <iomanip>
 #include <mutex>
 #include <sstream>
@@ -30,13 +32,18 @@ class SteadyProgressClock : public ProgressClock {
 std::string format_eta(double fraction_complete, double starting_fraction, double elapsed_seconds) {
   const double fraction_this_run = fraction_complete - starting_fraction;
   // Before any progress there is no rate yet, so a made-up ETA would be a lie.
-  if (fraction_this_run <= 0.0 || fraction_complete > 1.0) {
+  if (!std::isfinite(elapsed_seconds) || elapsed_seconds < 0.0 || !std::isfinite(fraction_complete) ||
+      fraction_this_run <= 0.0 || fraction_complete > 1.0) {
     return "ETA unknown";
   }
   const double remaining_seconds = elapsed_seconds / fraction_this_run * (1.0 - fraction_complete);
-  const int remaining_whole = static_cast<int>(remaining_seconds);
-  const int eta_minutes = remaining_whole / 60;
-  const int eta_seconds = remaining_whole % 60;
+  constexpr double kMaxDisplayableEtaSeconds = 1.0e9;
+  if (!std::isfinite(remaining_seconds) || remaining_seconds < 0.0 || remaining_seconds > kMaxDisplayableEtaSeconds) {
+    return "ETA unknown";
+  }
+  const std::int64_t remaining_whole = static_cast<std::int64_t>(remaining_seconds);
+  const std::int64_t eta_minutes = remaining_whole / 60;
+  const std::int64_t eta_seconds = remaining_whole % 60;
   return "ETA " + std::to_string(eta_minutes) + "m" + (eta_seconds < 10 ? "0" : "") + std::to_string(eta_seconds) + "s";
 }
 
@@ -69,10 +76,11 @@ struct ProgressReporter::State {
   std::thread heartbeat;
 
   void print_locked(double now_seconds) {
-    const double elapsed = now_seconds - started_at;
+    const double elapsed = std::max(0.0, now_seconds - started_at);
+    const std::int64_t elapsed_whole = std::isfinite(elapsed) ? static_cast<std::int64_t>(elapsed) : 0;
     std::ostringstream line;
     line << "[heartbeat] " << job_name << " " << std::fixed << std::setprecision(1) << (100.0 * fraction_complete)
-         << "% " << detail << " elapsed " << static_cast<int>(elapsed) << "s "
+         << "% " << detail << " elapsed " << elapsed_whole << "s "
          << format_eta(fraction_complete, starting_fraction, elapsed);
     write_progress_line(*output, line.str());
     last_print_at = now_seconds;
@@ -115,7 +123,7 @@ struct ProgressReporter::State {
         continue;
       }
       const double now_seconds = clock->seconds();
-      if (now_seconds - last_print_at >= 5.0) {
+      if (last_print_at >= 0.0 && now_seconds - last_print_at >= 5.0) {
         print_locked(now_seconds);
       }
     }

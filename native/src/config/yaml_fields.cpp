@@ -1,6 +1,7 @@
 #include "yaml_fields.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <set>
 #include <stdexcept>
 
@@ -58,7 +59,11 @@ int read_int(const YAML::Node& section, const std::string& section_name, const c
 double read_double(const YAML::Node& section, const std::string& section_name, const char* key_name) {
   const YAML::Node key_node = require_key(section, section_name, key_name);
   try {
-    return key_node.as<double>();
+    const double parsed = key_node.as<double>();
+    if (!std::isfinite(parsed)) {
+      fail_type(section_name, key_name, "a finite number", key_node);
+    }
+    return parsed;
   } catch (const YAML::Exception&) {
     fail_type(section_name, key_name, "a number", key_node);
   }
@@ -93,6 +98,19 @@ double read_optional_double(const YAML::Node& section, const std::string& sectio
 std::string read_optional_text(const YAML::Node& section, const std::string& section_name, const char* key_name,
                                const std::string& fallback) {
   return section[key_name] ? read_text(section, section_name, key_name) : fallback;
+}
+
+int read_optional_non_negative_int(const YAML::Node& section, const std::string& section_name, const char* key_name,
+                                   int fallback) {
+  if (!section[key_name]) {
+    return fallback;
+  }
+  const int configured_count = read_int(section, section_name, key_name);
+  if (configured_count < 0) {
+    throw std::invalid_argument(section_name + " key '" + key_name + "' must be non-negative, got " +
+                                std::to_string(configured_count));
+  }
+  return configured_count;
 }
 
 int read_positive_int(const YAML::Node& section, const std::string& section_name, const char* key_name) {

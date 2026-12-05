@@ -1,8 +1,10 @@
 #include "mixbench/checkpoint.hpp"
 
+#include <atomic>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
+#include <unistd.h>
 #include <unordered_map>
 #include <utility>
 
@@ -24,19 +26,39 @@ std::string metadata_text(const std::unordered_map<std::string, std::string>& me
 }
 
 int metadata_int(const std::unordered_map<std::string, std::string>& metadata, const char* key_name) {
+  const std::string text = metadata_text(metadata, key_name);
   try {
-    return std::stoi(metadata_text(metadata, key_name));
+    std::size_t consumed = 0;
+    const int parsed = std::stoi(text, &consumed);
+    if (consumed != text.size()) {
+      throw std::invalid_argument("trailing characters");
+    }
+    return parsed;
   } catch (const std::exception&) {
     throw std::invalid_argument(std::string("checkpoint metadata '") + key_name + "' is not an integer");
   }
 }
 
 double metadata_double(const std::unordered_map<std::string, std::string>& metadata, const char* key_name) {
+  const std::string text = metadata_text(metadata, key_name);
   try {
-    return std::stod(metadata_text(metadata, key_name));
+    std::size_t consumed = 0;
+    const double parsed = std::stod(text, &consumed);
+    if (consumed != text.size()) {
+      throw std::invalid_argument("trailing characters");
+    }
+    return parsed;
   } catch (const std::exception&) {
     throw std::invalid_argument(std::string("checkpoint metadata '") + key_name + "' is not a number");
   }
+}
+
+std::filesystem::path atomic_temp_sibling(const std::filesystem::path& target_path) {
+  static std::atomic<std::uint64_t> next_temp_id{0};
+  const std::uint64_t sequence = next_temp_id.fetch_add(1, std::memory_order_relaxed);
+  return target_path.parent_path() /
+         (target_path.filename().string() + ".tmp." + std::to_string(static_cast<long long>(::getpid())) + "." +
+          std::to_string(sequence) + ".safetensors");
 }
 
 bool is_counter_key(const std::string& metadata_key) {
@@ -125,9 +147,13 @@ void save_training_checkpoint(const std::filesystem::path& checkpoint_path, cons
   if (checkpoint_path.has_parent_path()) {
     std::filesystem::create_directories(checkpoint_path.parent_path());
   }
+  const std::filesystem::path temp_path = atomic_temp_sibling(checkpoint_path);
   try {
-    mx::save_safetensors(checkpoint_path.string(), tensors, metadata);
+    mx::save_safetensors(temp_path.string(), tensors, metadata);
+    std::filesystem::rename(temp_path, checkpoint_path);
   } catch (const std::exception& write_error) {
+    std::error_code cleanup_error;
+    std::filesystem::remove(temp_path, cleanup_error);
     throw std::runtime_error("cannot write checkpoint " + checkpoint_path.string() + ": " + write_error.what());
   }
 }

@@ -159,7 +159,7 @@ void save_latest(const TrainingRunConfig& training, const TrainingCheckpoint& ch
 }
 
 bool validation_should_stop(TrainingRun& run, const mx::array& validation_blocks, const TrainingRunConfig& training,
-                            int epoch_step_count, std::ostream& output) {
+                            int epoch_step_count, bool count_toward_early_stopping, std::ostream& output) {
   const PerplexityMeasurement measurement =
       measure_perplexity(run.spec, run.model.parameters, validation_blocks, training.micro_batch, output, run.device);
   std::ostringstream validation_line;
@@ -177,6 +177,9 @@ bool validation_should_stop(TrainingRun& run, const mx::array& validation_blocks
     write_progress_line(output, "saved best");
     return false;
   }
+  if (!count_toward_early_stopping) {
+    return false;
+  }
   ++run.bad_epochs;
   return run.bad_epochs >= training.early_stop_patience;
 }
@@ -190,6 +193,10 @@ void restore_resume(const TrainingRunConfig& training, TrainingRun& run, std::os
     throw std::runtime_error("resume requested but no checkpoint was found for " + training.run_name);
   }
   const TrainingCheckpoint checkpoint = load_training_checkpoint(resume_checkpoint_path);
+  if (checkpoint.run_name != training.run_name) {
+    throw std::invalid_argument("cannot resume: checkpoint belongs to run '" + checkpoint.run_name + "', not '" +
+                                training.run_name + "'");
+  }
   run.model.parameters = checkpoint.parameters;
   run.moments = checkpoint.moments;
   run.completed_steps = checkpoint.completed_steps;
@@ -211,11 +218,12 @@ TrainingRun prepare_training_run(const ExperimentConfig& experiment, const Train
   TrainingRun run;
   run.device = device_of(experiment);
   const std::shared_ptr<const TokenMixer> mixer = mixer_for_experiment(experiment, training.mixer_name);
-  run.model = load_gpt2_with_mixer(experiment, *mixer, run.device);
   if (training.resume) {
     restore_resume(training, run, output);
-    // Re-reading the shapes also rejects a checkpoint whose tensors do not form a GPT-2.
-    run.model.architecture = read_gpt2_architecture(run.model.parameters, run.model.architecture.head_count);
+    // Reading shapes directly from the checkpoint avoids importing HF weights only to discard them.
+    run.model.architecture = read_gpt2_architecture(run.model.parameters, require_gpt2_source(experiment).head_count);
+  } else {
+    run.model = load_gpt2_with_mixer(experiment, *mixer, run.device);
   }
   run.spec = Gpt2ModelSpec{run.model.architecture, mixer};
   return run;
@@ -252,7 +260,7 @@ bool finish_step(TrainingRun& run, const mx::array& validation_blocks, const Tra
   }
   const bool epoch_finished = run.completed_steps % epoch_step_count == 0;
   const bool should_stop =
-      epoch_finished && validation_should_stop(run, validation_blocks, training, epoch_step_count, output);
+      epoch_finished && validation_should_stop(run, validation_blocks, training, epoch_step_count, true, output);
   if (run.completed_steps % training.save_every_steps == 0) {
     save_latest(training, checkpoint_from(run, epoch_step_count, training.run_name));
   }
@@ -349,6 +357,9 @@ TrainingReport run_training(const ExperimentConfig& experiment, std::ostream& ou
       break;
     }
     stop_reason = "completed";
+    // Per-step dropout seeding matches distillation_runner so a resumed run draws
+    // the exact same dropout masks as an uninterrupted run.
+    mx::random::seed(step_dropout_seed(training.seed, run.completed_steps));
     const int epoch = run.completed_steps / epoch_step_count;
     const OptimizerStepRequest request = step_request(run.spec, training, run.completed_steps, total_steps);
     const OptimizerStepOutcome outcome = one_optimizer_step(
@@ -364,8 +375,10 @@ TrainingReport run_training(const ExperimentConfig& experiment, std::ostream& ou
       break;
     }
   }
+  // Mid-epoch budget stops record a validation measurement (and save a new best)
+  // without incrementing bad_epochs, so resuming to finish the epoch cannot double-count it.
   if (stop_reason == "time budget" && run.completed_steps % epoch_step_count != 0) {
-    validation_should_stop(run, blocks.validation, training, epoch_step_count, output);
+    validation_should_stop(run, blocks.validation, training, epoch_step_count, false, output);
   }
   save_latest(training, checkpoint_from(run, epoch_step_count, training.run_name));
   std::ostringstream done_line;

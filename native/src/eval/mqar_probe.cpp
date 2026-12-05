@@ -46,9 +46,17 @@ std::vector<int> draw_query_order(int pair_count, int query_count, ProbeRandom& 
 void append_mqar_sequence(TokenSequences& sequences, int pair_count, int query_count, int bos_token_id,
                           ProbeRandom& random) {
   const std::vector<std::int32_t> key_token_ids = draw_distinct_keys(pair_count, bos_token_id, random);
+  const std::set<std::int32_t> reserved_keys(key_token_ids.begin(), key_token_ids.end());
+  // Keep values disjoint from keys whenever non-key tokens exist below BOS so a
+  // value token cannot collide with a key and create an ambiguous bigram target.
+  const bool can_exclude_keys = bos_token_id > pair_count;
   std::vector<std::int32_t> bound_value_token_ids(static_cast<std::size_t>(pair_count));
   for (std::int32_t& bound_value_token_id : bound_value_token_ids) {
-    bound_value_token_id = random.next_below(bos_token_id);
+    std::int32_t candidate = random.next_below(bos_token_id);
+    while (can_exclude_keys && reserved_keys.contains(candidate)) {
+      candidate = random.next_below(bos_token_id);
+    }
+    bound_value_token_id = candidate;
   }
   sequences.token_ids.push_back(bos_token_id);
   for (int pair_index = 0; pair_index < pair_count; ++pair_index) {

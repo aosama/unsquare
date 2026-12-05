@@ -88,6 +88,25 @@ TEST(ProgressReporter, should_reject_a_starting_fraction_outside_zero_to_one_or_
   EXPECT_THROW(reporter.begin_at_fraction(0.1), std::logic_error);
 }
 
+TEST(ProgressReporter, should_report_unknown_eta_when_remaining_time_overflows_or_clock_regresses) {
+  ManualClock clock;
+  clock.now_seconds = 100.0;
+  std::ostringstream output;
+  mixbench::ProgressReporter reporter("train", output, clock, false);
+  reporter.begin_at_fraction(0.0);
+  clock.now_seconds = 90.0;  // regressed clock -> elapsed clamped to 0
+  reporter.update(0.5, "step 5/10");
+  EXPECT_NE(output.str().find("elapsed 0s ETA 0m00s"), std::string::npos) << output.str();
+
+  std::ostringstream huge_output;
+  ManualClock huge_clock;
+  mixbench::ProgressReporter huge_reporter("train", huge_output, huge_clock, false);
+  huge_reporter.begin_at_fraction(0.0);
+  huge_clock.now_seconds = 1000.0;
+  huge_reporter.update(1e-12, "tiny progress");
+  EXPECT_NE(huge_output.str().find("ETA unknown"), std::string::npos) << huge_output.str();
+}
+
 TEST(TrainingProgressDetail, should_omit_the_loss_from_a_micro_batch_heartbeat) {
   const std::string micro = mixbench::training_micro_detail(2, 4, 4, 73, 0);
   EXPECT_EQ(micro, "micro 2/4 step 4/73 epoch 0");

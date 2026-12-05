@@ -1,5 +1,6 @@
 #include "mixbench/distillation_models.hpp"
 
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -88,8 +89,8 @@ DistillationModels load_distillation_models(const ExperimentConfig& experiment, 
 
 void reinitialize_mixer_parameters(NamedParameters& parameters, double standard_deviation, int seed,
                                    mx::StreamOrDevice stream) {
-  if (!(standard_deviation > 0.0)) {
-    throw std::invalid_argument("the mixer re-initialization needs a positive standard deviation");
+  if (!std::isfinite(standard_deviation) || !(standard_deviation > 0.0)) {
+    throw std::invalid_argument("the mixer re-initialization needs a finite positive standard deviation");
   }
   mx::array random_key = mx::random::key(static_cast<std::uint64_t>(seed));
   bool found_mixer_tensor = false;
@@ -98,16 +99,22 @@ void reinitialize_mixer_parameters(NamedParameters& parameters, double standard_
       continue;
     }
     found_mixer_tensor = true;
+    const bool is_bias = parameter_name.ends_with("_bias") || parameter_name.ends_with(".bias");
+    if (is_bias) {
+      parameter = mx::zeros(parameter.shape(), parameter.dtype(), stream);
+      continue;
+    }
     if (parameter.ndim() < 2) {
-      parameter = mx::zeros(parameter.shape(), mx::float32, stream);
+      // Non-bias 1D tensors (e.g. norm gains, per-head scales, gate logits) keep their
+      // method-defined initial values instead of being zeroed out.
       continue;
     }
     // One subkey per tensor, split off in the map's name order, so the draw
     // is reproducible from the seed alone.
     const auto [next_key, tensor_key] = mx::random::split(random_key, stream);
     random_key = next_key;
-    parameter = mx::random::normal(parameter.shape(), mx::float32, 0.0f, static_cast<float>(standard_deviation),
-                                   tensor_key, stream);
+    parameter = mx::random::normal(parameter.shape(), parameter.dtype(), 0.0f,
+                                   static_cast<float>(standard_deviation), tensor_key, stream);
   }
   if (!found_mixer_tensor) {
     throw std::invalid_argument("the model has no mixer tensors to re-initialize");

@@ -27,6 +27,9 @@ namespace mixbench {
 //      Catches a layout that depends on the total length, which A-D cannot see.
 struct LeakageProbeSettings {
   int split_position = 256;
+  // Additional split positions checked by Test D (e.g. non-power-of-two splits
+  // that fall inside a chunk boundary so intra-chunk leakage cannot hide).
+  std::vector<int> extra_split_positions;
   // Not multiples of 256 on purpose: cutting inside a chunk is where a
   // length-relative layout shows up.
   std::vector<int> prefix_lengths{300, 600, 777};
@@ -58,10 +61,16 @@ struct LeakageReport {
   double prefix_logit_change = 0;
 };
 
-// What the probe concluded, checked in the Python order: the tail test, then
-// position 0, then prefix consistency. Callers branch on this, never on the
-// wording of the printed verdict.
-enum class LeakageVerdict { CausalConsistent, FutureTailMovesPast, ReadsFutureAtPositionZero, NotPrefixConsistent };
+// What the probe concluded, checked in order: non-finite outputs fail first so
+// NaN/Inf logits can never slip through threshold comparisons as causal-consistent,
+// followed by the Python order (tail test, position 0, prefix consistency).
+enum class LeakageVerdict {
+  CausalConsistent,
+  NonFiniteOutput,
+  FutureTailMovesPast,
+  ReadsFutureAtPositionZero,
+  NotPrefixConsistent
+};
 
 LeakageVerdict classify_leakage(const LeakageReport& report, const LeakageThresholds& thresholds = {});
 

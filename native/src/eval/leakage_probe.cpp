@@ -1,6 +1,7 @@
 #include "mixbench/leakage_probe.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <iomanip>
 #include <random>
@@ -24,9 +25,22 @@ namespace {
 constexpr int kFirstPositionsForTestB = 64;
 
 // Each block takes one forward pass for the original tokens, one for the
-// shuffled tail, one for the random tail, and one per prefix length.
+// shuffled tail, one for the primary random tail, one per extra split position,
+// and one per prefix length.
 int forward_passes_per_block(const LeakageProbeSettings& settings) {
-  return 3 + static_cast<int>(settings.prefix_lengths.size());
+  return 3 + static_cast<int>(settings.extra_split_positions.size()) +
+         static_cast<int>(settings.prefix_lengths.size());
+}
+
+// Preserves non-finite readings instead of letting std::max(0.0, NaN) drop NaN.
+double max_preserving_non_finite(double current_maximum, double candidate_delta) {
+  if (!std::isfinite(current_maximum)) {
+    return current_maximum;
+  }
+  if (!std::isfinite(candidate_delta)) {
+    return candidate_delta;
+  }
+  return std::max(current_maximum, candidate_delta);
 }
 
 void validate_probe_inputs(const mx::array& token_blocks, const LeakageProbeSettings& settings) {
@@ -37,6 +51,12 @@ void validate_probe_inputs(const mx::array& token_blocks, const LeakageProbeSett
   if (block_length <= kFirstPositionsForTestB || settings.split_position < 1 ||
       settings.split_position >= block_length) {
     throw std::invalid_argument("split_position must be in [1, block_length) and blocks longer than 64 tokens");
+  }
+  for (const int extra_split : settings.extra_split_positions) {
+    if (extra_split < 1 || extra_split >= block_length) {
+      throw std::invalid_argument("every extra split position must be in [1, block_length), got " +
+                                  std::to_string(extra_split));
+    }
   }
   if (settings.prefix_lengths.empty()) {
     throw std::invalid_argument("the leakage probe needs at least one prefix length");
@@ -135,7 +155,7 @@ double prefix_logit_change(const Gpt2ModelSpec& spec, const NamedParameters& par
     const std::vector<int32_t> prefix_ids(token_ids.begin(), token_ids.begin() + prefix_length);
     const mx::array prefix_logits = forward(spec, parameters, device_token_ids(prefix_ids, prefix_length, stream), stream);
     largest_prefix_change =
-        std::max(largest_prefix_change, largest_change(prefix_logits, full_logits, prefix_length, stream));
+        max_preserving_non_finite(largest_prefix_change, largest_change(prefix_logits, full_logits, prefix_length, stream));
     progress.tick("test E prefix " + std::to_string(prefix_length));
   }
   return largest_prefix_change;
@@ -164,6 +184,16 @@ BlockLosses measure_block(const Gpt2ModelSpec& spec, const NamedParameters& para
       largest_change(forward(spec, parameters, random_tail_ids, stream), original_logits, split, stream);
   progress.tick("test D random tail");
 
+  for (const int extra_split : settings.extra_split_positions) {
+    const mx::array extra_tail_ids = device_token_ids(
+        with_random_tail(token_ids, extra_split, spec.architecture.vocabulary_size, tail_generator), block_length,
+        stream);
+    const double extra_delta =
+        largest_change(forward(spec, parameters, extra_tail_ids, stream), original_logits, extra_split, stream);
+    block.future_logit_change = max_preserving_non_finite(block.future_logit_change, extra_delta);
+    progress.tick("test D random tail split " + std::to_string(extra_split));
+  }
+
   block.prefix_logit_change = prefix_logit_change(spec, parameters, token_ids, original_logits, settings, progress, stream);
   return block;
 }
@@ -183,8 +213,8 @@ void add_block(LeakageReport& report, std::vector<double>& original_sum, std::ve
     original_sum[position] += block.original_by_position[position];
     shuffled_sum[position] += block.shuffled_by_position[position];
   }
-  report.future_logit_change = std::max(report.future_logit_change, block.future_logit_change);
-  report.prefix_logit_change = std::max(report.prefix_logit_change, block.prefix_logit_change);
+  report.future_logit_change = max_preserving_non_finite(report.future_logit_change, block.future_logit_change);
+  report.prefix_logit_change = max_preserving_non_finite(report.prefix_logit_change, block.prefix_logit_change);
   ++report.block_count;
 }
 
@@ -202,6 +232,13 @@ void finish_report(LeakageReport& report, std::vector<double> original_sum, std:
 }  // namespace
 
 LeakageVerdict classify_leakage(const LeakageReport& report, const LeakageThresholds& thresholds) {
+  const bool all_metrics_finite = std::isfinite(report.future_logit_change) && std::isfinite(report.position0_loss) &&
+                                  std::isfinite(report.prefix_logit_change) && std::isfinite(report.first64_loss) &&
+                                  std::isfinite(report.original_loss_before_split) &&
+                                  std::isfinite(report.shuffled_loss_before_split);
+  if (!all_metrics_finite) {
+    return LeakageVerdict::NonFiniteOutput;
+  }
   if (report.future_logit_change > thresholds.future_change_tolerance) {
     return LeakageVerdict::FutureTailMovesPast;
   }
@@ -218,6 +255,9 @@ std::string leakage_verdict(const LeakageReport& report, const LeakageThresholds
   std::ostringstream verdict;
   verdict << std::fixed << std::setprecision(4);
   switch (classify_leakage(report, thresholds)) {
+    case LeakageVerdict::NonFiniteOutput:
+      verdict << "NON-FINITE (probe encountered NaN or Inf output)";
+      break;
     case LeakageVerdict::FutureTailMovesPast:
       verdict << "LEAKS (future tail moves past logits by " << report.future_logit_change << ")";
       break;

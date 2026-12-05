@@ -172,7 +172,13 @@ int run_gpu_profile(const ExperimentConfig& experiment) {
                                       /*head_count*/ profile.head_count, /*mlp_width*/ 4 * profile.d_model};
   NamedParameters parameters = measured_layer_parameters(*mixer, architecture, stream);
   mx::array hidden = scaled_normal({1, profile.sequence_length, profile.d_model}, 1.0f, 3, stream);
-  mx::eval(hidden);  // materialized once, so every profiled pass starts from the same leaf
+  std::vector<mx::array> leaves;
+  leaves.reserve(parameters.size() + 1);
+  for (const auto& [parameter_name, parameter] : parameters) {
+    leaves.push_back(parameter);
+  }
+  leaves.push_back(hidden);
+  mx::eval(leaves);  // materialized once, so every profiled pass starts from evaluated leaves
   MixerForwardGraphFactory factory(mixer, architecture, std::move(parameters), std::move(hidden), stream);
 
   std::cout << "measuring " << profile.mixer_name << " (n=" << profile.sequence_length << ", one layer) on "

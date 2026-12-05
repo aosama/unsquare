@@ -47,13 +47,13 @@ mx::array manual_causal_attention(const mx::array& queries, const mx::array& key
                                   mx::StreamOrDevice stream) {
   const int sequence_length = queries.shape(2);
   mx::array scores = mx::matmul(queries, mx::swapaxes(keys, -1, -2, stream), stream);
-  scores = mx::multiply(scores, mx::array(score_scaling_factor), stream);
-  const mx::array query_index = mx::reshape(mx::arange(sequence_length, stream), {sequence_length, 1});
-  const mx::array key_index = mx::reshape(mx::arange(sequence_length, stream), {1, sequence_length});
+  scores = mx::multiply(scores, mx::array(score_scaling_factor, scores.dtype()), stream);
+  const mx::array query_index = mx::reshape(mx::arange(sequence_length, stream), {sequence_length, 1}, stream);
+  const mx::array key_index = mx::reshape(mx::arange(sequence_length, stream), {1, sequence_length}, stream);
   const mx::array can_attend = mx::greater_equal(query_index, key_index, stream);
   // finfo.min matches the MLX causal fallback. A hard -inf is a different softmax input.
   const float masked_score_floor = static_cast<float>(mx::finfo(scores.dtype()).min);
-  scores = mx::where(can_attend, scores, mx::array(masked_score_floor), stream);
+  scores = mx::where(can_attend, scores, mx::array(masked_score_floor, scores.dtype()), stream);
   mx::array weights = mx::softmax(scores, -1, /*precise=*/true, stream);
   weights = apply_dropout(weights, attention_dropout_probability, is_training, stream);
   return mx::matmul(weights, values, stream);
@@ -88,7 +88,8 @@ mx::array merge_attention_heads(const mx::array& head_states, mx::StreamOrDevice
 mx::array causal_attention_over_heads(const AttentionHeads& attention_heads, float attention_dropout_probability,
                                       bool is_training, mx::StreamOrDevice stream) {
   const float score_scaling_factor = 1.0f / std::sqrt(static_cast<float>(attention_heads.queries.shape(3)));
-  const bool use_fused_attention = attention_dropout_probability == 0.0f;
+  // Eval mode never drops attention weights, so it can always stay on the fused O(N)-memory SDPA path.
+  const bool use_fused_attention = (attention_dropout_probability == 0.0f) || !is_training;
   const mx::array& queries = attention_heads.queries;
   const mx::array& keys = attention_heads.keys;
   const mx::array& values = attention_heads.values;

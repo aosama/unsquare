@@ -15,12 +15,14 @@ void validate_adamw_arguments(int step_index, float learning_rate, float weight_
   if (step_index < 1) {
     throw std::invalid_argument("AdamW step_index starts at 1, got " + std::to_string(step_index));
   }
-  if (!(learning_rate >= 0.0f) || !(weight_decay >= 0.0f)) {
-    throw std::invalid_argument("AdamW learning rate and weight decay must be >= 0");
+  if (!std::isfinite(learning_rate) || !(learning_rate >= 0.0f) || !std::isfinite(weight_decay) ||
+      !(weight_decay >= 0.0f)) {
+    throw std::invalid_argument("AdamW learning rate and weight decay must be finite and >= 0");
   }
-  if (!(hyperparameters.beta1 >= 0.0f && hyperparameters.beta1 < 1.0f) ||
-      !(hyperparameters.beta2 >= 0.0f && hyperparameters.beta2 < 1.0f) || !(hyperparameters.epsilon >= 0.0f)) {
-    throw std::invalid_argument("AdamW betas must be in [0, 1) and epsilon must be >= 0");
+  if (!std::isfinite(hyperparameters.beta1) || !(hyperparameters.beta1 >= 0.0f && hyperparameters.beta1 < 1.0f) ||
+      !std::isfinite(hyperparameters.beta2) || !(hyperparameters.beta2 >= 0.0f && hyperparameters.beta2 < 1.0f) ||
+      !std::isfinite(hyperparameters.epsilon) || !(hyperparameters.epsilon >= 0.0f)) {
+    throw std::invalid_argument("AdamW betas must be finite in [0, 1) and epsilon must be finite and >= 0");
   }
 }
 
