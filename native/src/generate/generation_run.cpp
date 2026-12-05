@@ -1,7 +1,11 @@
 #include "mixbench/generation_run.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <iomanip>
+#include <sstream>
 #include <vector>
 
 #include "mixbench/generation_models.hpp"
@@ -74,14 +78,23 @@ std::vector<std::vector<std::int32_t>> encode_prompts(Gpt2Tokenizer& tokenizer, 
   return prompt_token_ids;
 }
 
+struct PromptDecodeMetrics {
+  double decode_seconds = 0.0;
+  std::size_t max_state_bytes = 0;
+  int generated_tokens = 0;
+};
+
 ModelContinuation continue_prompt(const GenerationModel& model, const GenerationConfig& generation,
                                   const std::vector<std::int32_t>& prompt_token_ids, int prompt_index,
                                   const Gpt2Detokenizer& detokenizer, GenerationProgressTracker& progress_tracker,
-                                  mx::StreamOrDevice stream) {
+                                  PromptDecodeMetrics& metrics, mx::StreamOrDevice stream) {
   NextTokenSampler sampler(generation.sampling, sampling_seed_for_prompt(generation.seed, prompt_index));
   const GeneratedContinuation continuation = generate_continuation(
       model.spec, model.parameters, prompt_token_ids, generation.max_new_tokens, sampler, &progress_tracker, stream);
   progress_tracker.finish_continuation();
+  metrics.decode_seconds += continuation.decode_seconds;
+  metrics.max_state_bytes = std::max(metrics.max_state_bytes, continuation.state_bytes);
+  metrics.generated_tokens += static_cast<int>(continuation.token_ids.size());
   ModelContinuation model_continuation;
   model_continuation.continuation_text = replace_invalid_utf8(detokenizer.decode_bytes(continuation.token_ids));
   model_continuation.generated_token_count = static_cast<int>(continuation.token_ids.size());
@@ -89,23 +102,36 @@ ModelContinuation continue_prompt(const GenerationModel& model, const Generation
   return model_continuation;
 }
 
+std::string format_decode_telemetry(const std::string& display_name, const PromptDecodeMetrics& metrics) {
+  const double tokens_per_second =
+      metrics.decode_seconds > 0.0 ? static_cast<double>(metrics.generated_tokens) / metrics.decode_seconds : 0.0;
+  const double state_mib = static_cast<double>(metrics.max_state_bytes) / (1024.0 * 1024.0);
+  std::ostringstream line;
+  line << "decode " << display_name << ": " << metrics.generated_tokens << " tokens in " << std::fixed
+       << std::setprecision(2) << metrics.decode_seconds << "s (" << std::setprecision(1) << tokens_per_second
+       << " tok/s), peak state " << std::setprecision(2) << state_mib << " MiB";
+  return line.str();
+}
+
 // One model is loaded at a time and released before the next, so the comparison needs the memory of a
 // single GPT-2, whatever the number of models.
 void run_every_model(const ExperimentConfig& experiment, const GenerationConfig& generation,
                      const std::vector<std::vector<std::int32_t>>& prompt_token_ids, const Gpt2Detokenizer& detokenizer,
-                     GenerationProgressTracker& progress_tracker, GenerationReport& report) {
+                     GenerationProgressTracker& progress_tracker, GenerationReport& report, std::ostream& output) {
   const mx::Device device = device_of(experiment);
   for (const GenerationModelConfig& model_config : generation.models) {
     const GenerationModel model = load_generation_model(experiment, model_config, device);
+    PromptDecodeMetrics metrics;
     for (std::size_t prompt_index = 0; prompt_index < prompt_token_ids.size(); ++prompt_index) {
       progress_tracker.begin_continuation(model_config.display_name, static_cast<int>(prompt_index) + 1,
                                           generation.max_new_tokens);
       ModelContinuation model_continuation =
           continue_prompt(model, generation, prompt_token_ids[prompt_index], static_cast<int>(prompt_index),
-                          detokenizer, progress_tracker, device);
+                          detokenizer, progress_tracker, metrics, device);
       model_continuation.model_name = model_config.display_name;
       report.prompt_comparisons[prompt_index].continuations.push_back(std::move(model_continuation));
     }
+    write_progress_line(output, format_decode_telemetry(model_config.display_name, metrics));
   }
 }
 
@@ -130,7 +156,7 @@ std::string run_text_generation(const ExperimentConfig& experiment, std::ostream
                                            generation.max_new_tokens;
   ProgressReporter reporter("generate", output, true);
   GenerationProgressTracker progress_tracker(reporter, planned_token_count);
-  run_every_model(experiment, generation, prompt_token_ids, detokenizer, progress_tracker, report);
+  run_every_model(experiment, generation, prompt_token_ids, detokenizer, progress_tracker, report, output);
 
   const std::string markdown = generation_markdown(report);
   const std::filesystem::path output_path(generation.output_path);

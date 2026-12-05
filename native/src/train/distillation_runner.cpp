@@ -45,6 +45,7 @@ struct DistillationRun {
   int completed_steps = 0;
   int steps_this_invocation = 0;
   double last_validation_loss = std::numeric_limits<double>::quiet_NaN();
+  CompiledStageOptimizerGroups compiled_stage_groups;
   DistillationReport report;
 };
 
@@ -112,6 +113,7 @@ DistillationRun prepare_run(const ExperimentConfig& experiment, std::ostream& ou
                       0,
                       0,
                       std::numeric_limits<double>::quiet_NaN(),
+                      CompiledStageOptimizerGroups{},
                       DistillationReport{}};
   run.report.total_steps = run.plan.total_steps;
   calibrate_fresh_student(run, output);
@@ -143,6 +145,7 @@ void open_stage_report(DistillationRun& run, const StepPlace& place, std::ostrea
   if (place.stage_completed_steps == 1) {
     run.moments.by_name.clear();
   }
+  run.compiled_stage_groups = compile_stage_optimizer_groups(run.models.student.parameters, place.stage);
   run.report.stages.push_back(DistillationStageReport{});
   run.report.stages.back().name = place.planned.name;
   run.stage_meter.take_tokens_per_second();
@@ -246,7 +249,7 @@ void run_one_step(DistillationRun& run, ProgressReporter& reporter, std::ostream
   const StepPlace place = place_of_next_step(run);
   open_stage_report(run, place, output);
   const StageOptimizerStep optimizer =
-      stage_optimizer_step(run.models.student.parameters, place.stage, place.stage_completed_steps - 1,
+      stage_optimizer_step(run.compiled_stage_groups, place.stage, place.stage_completed_steps - 1,
                            place.planned.step_count);
   // Dropout draws from MLX's global key; reseeding it from (seed, step) makes a
   // resumed run draw exactly what an uninterrupted one would have.

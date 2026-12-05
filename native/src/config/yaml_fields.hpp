@@ -1,12 +1,9 @@
 #pragma once
 
-// Typed YAML field readers for the config loaders added with Issue #26 (the
-// distillation section and learning-rate groups). Internal to src/config:
-// yaml-cpp is a private dependency of mixbench_core, so no public header may
-// mention YAML::Node. Every reader names the section and key in its error.
-// experiment_config.cpp keeps its own older copies of these helpers; moving it
-// onto this file is a mechanical follow-up left out to avoid colliding with
-// parallel edits to that file.
+// Typed YAML field readers shared across every config section loader.
+// Internal to src/config: yaml-cpp is a private dependency of mixbench_core,
+// so no public header may mention YAML::Node. Every reader names the section
+// and key in its error.
 
 #include <optional>
 #include <string>

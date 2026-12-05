@@ -1,7 +1,10 @@
 #include "mixbench/text_generation.hpp"
 
+#include <chrono>
 #include <stdexcept>
 #include <string>
+
+#include "mixbench/elapsed_time.hpp"
 
 namespace mx = mlx::core;
 
@@ -53,6 +56,7 @@ GeneratedContinuation generate_with_decode_session(Gpt2DecodeSession& session, c
                                                    int max_new_tokens, NextTokenSampler& sampler,
                                                    GenerationProgressObserver* progress_observer,
                                                    mx::StreamOrDevice stream) {
+  const auto decode_started = std::chrono::steady_clock::now();
   const int vocabulary_size = spec.architecture.vocabulary_size;
   mx::array latest_logits = mx::zeros({1, vocabulary_size}, mx::float32, stream);
   for (const std::int32_t prompt_token_id : prompt_token_ids) {
@@ -63,10 +67,14 @@ GeneratedContinuation generate_with_decode_session(Gpt2DecodeSession& session, c
   while (true) {
     if (static_cast<int>(continuation.token_ids.size()) >= max_new_tokens) {
       continuation.stop_reason = GenerationStopReason::MaxNewTokens;
+      continuation.decode_seconds = seconds_since(decode_started);
+      continuation.state_bytes = session.total_state_bytes();
       return continuation;
     }
     if (session.tokens_seen() >= spec.architecture.context_length) {
       continuation.stop_reason = GenerationStopReason::ContextFull;
+      continuation.decode_seconds = seconds_since(decode_started);
+      continuation.state_bytes = session.total_state_bytes();
       return continuation;
     }
     const std::vector<float> next_token_logits = logits_row_to_host(latest_logits, vocabulary_size, stream);
@@ -94,15 +102,18 @@ GeneratedContinuation generate_continuation(const Gpt2ModelSpec& spec, const Nam
     return generate_with_decode_session(*session, spec, prompt_token_ids, max_new_tokens, sampler, progress_observer,
                                         stream);
   }
+  const auto decode_started = std::chrono::steady_clock::now();
   std::vector<std::int32_t> context_token_ids = prompt_token_ids;
   GeneratedContinuation continuation;
   while (true) {
     if (static_cast<int>(continuation.token_ids.size()) >= max_new_tokens) {
       continuation.stop_reason = GenerationStopReason::MaxNewTokens;
+      continuation.decode_seconds = seconds_since(decode_started);
       return continuation;
     }
     if (static_cast<int>(context_token_ids.size()) >= spec.architecture.context_length) {
       continuation.stop_reason = GenerationStopReason::ContextFull;
+      continuation.decode_seconds = seconds_since(decode_started);
       return continuation;
     }
     const std::vector<float> next_token_logits = last_position_logits(spec, parameters, context_token_ids, stream);

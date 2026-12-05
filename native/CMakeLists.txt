@@ -126,7 +126,12 @@ add_library(mixbench_core STATIC
   src/params/parameter_io.cpp
   src/config/experiment_config.cpp
   src/config/method_section_yaml.cpp
+  src/config/yaml_fields.cpp
+  src/config/probe_section.cpp
+  src/config/distillation_section.cpp
+  src/config/generation_section.cpp
   src/compute/matmul_precision.cpp
+  src/compute/host_reduction.cpp
   src/data/token_blocks.cpp
   src/model/dropout.cpp
   src/model/attention_projections.cpp
@@ -138,25 +143,45 @@ add_library(mixbench_core STATIC
   src/model/layered_mixer_section.cpp
   src/model/layered_mixer_factory.cpp
   src/model/mixer_registry.cpp
+  src/model/mixer_comparison.cpp
   src/model/model_assembly.cpp
   src/reporting/progress_reporter.cpp
+  src/reporting/probe_report.cpp
+  src/reporting/generation_report.cpp
+  src/reporting/report_file.cpp
+  src/reporting/elapsed_time.cpp
   src/train/lr_schedule.cpp
   src/train/adamw.cpp
+  src/train/grouped_adamw.cpp
   src/train/gradient_clipping.cpp
+  src/train/gradient_accumulation.cpp
+  src/train/learning_rate_groups.cpp
+  src/train/training_batches.cpp
+  src/train/training_stop_signals.cpp
   src/train/checkpoint.cpp
   src/train/trainer.cpp
+  src/train/distillation_stage_plan.cpp
+  src/train/distillation_losses.cpp
+  src/train/distillation_models.cpp
+  src/train/distillation_objective.cpp
+  src/train/distillation_optimizer_groups.cpp
+  src/train/distillation_step.cpp
+  src/train/distillation_validation.cpp
+  src/train/distillation_checkpoint.cpp
+  src/train/distillation_log.cpp
+  src/train/distillation_calibration.cpp
+  src/train/distillation_runner.cpp
   src/eval/perplexity.cpp
+  src/eval/logit_divergence.cpp
   src/eval/leakage_probe.cpp
   src/eval/probe_sequences.cpp
   src/eval/induction_probe.cpp
   src/eval/mqar_probe.cpp
   src/eval/position_loss_probe.cpp
   src/eval/probe_suite.cpp
-  src/reporting/probe_report.cpp
-  src/reporting/report_file.cpp
-  src/reporting/elapsed_time.cpp
-  src/compute/host_reduction.cpp
-  src/config/probe_section.cpp
+  src/generate/next_token_sampler.cpp
+  src/generate/text_generation.cpp
+  src/generate/generation_models.cpp
   src/cli/command_line.cpp
   ${MIXBENCH_METHOD_SOURCES}
   ${MIXBENCH_BENCH_SOURCES})
@@ -172,12 +197,19 @@ add_library(mixbench_corpus STATIC
   src/data/gpt2_vocabulary_files.cpp
   src/data/gpt2_pretokenizer.cpp
   src/data/gpt2_tokenizer.cpp
+  src/data/gpt2_detokenizer.cpp
   src/data/sha256_digest.cpp
   src/data/token_block_writer.cpp
   src/data/wikitext_tokenization.cpp)
 target_link_libraries(mixbench_corpus
   PUBLIC mixbench_core
   PRIVATE Arrow::arrow_shared Parquet::parquet_shared utf8proc::utf8proc mixbench_warnings)
+
+# Text generation runner depends on mixbench_corpus (for prompt tokenization/detokenization),
+# keeping Arrow, Parquet and utf8proc out of mixbench_core and every other app.
+add_library(mixbench_generation STATIC
+  src/generate/generation_run.cpp)
+target_link_libraries(mixbench_generation PUBLIC mixbench_corpus PRIVATE mixbench_warnings)
 
 enable_testing()
 include(GoogleTest)
@@ -252,6 +284,24 @@ mixbench_add_test_suite(mixbench_unit_tests unit
   tests/unit/test_host_reduction.cpp
   tests/unit/test_elapsed_time.cpp
   tests/unit/test_probe_suite.cpp
+  tests/unit/test_logit_divergence.cpp
+  tests/unit/test_training_batches.cpp
+  tests/unit/test_parameter_roles.cpp
+  tests/unit/test_grouped_adamw.cpp
+  tests/unit/test_learning_rate_groups.cpp
+  tests/unit/test_mixer_comparison.cpp
+  tests/unit/test_distillation_config.cpp
+  tests/unit/test_distillation_stage_plan.cpp
+  tests/unit/test_distillation_losses.cpp
+  tests/unit/test_distillation_optimizer_groups.cpp
+  tests/unit/test_distillation_models.cpp
+  tests/unit/test_distillation_calibration.cpp
+  tests/unit/test_generation_config.cpp
+  tests/unit/test_gpt2_detokenizer.cpp
+  tests/unit/test_next_token_sampler.cpp
+  tests/unit/test_text_generation.cpp
+  tests/unit/test_generation_models.cpp
+  tests/unit/test_generation_report.cpp
   ${MIXBENCH_UNIT_TEST_SOURCES})
 # The reader tests write small Parquet files of their own, so the suite needs
 # Arrow and Parquet directly, not only through mixbench_corpus.
@@ -266,14 +316,18 @@ mixbench_add_test_suite(mixbench_component_tests component
   tests/component/test_trainer.cpp
   tests/component/test_leakage_probe.cpp
   tests/component/test_gpt2_tokenizer_fixture.cpp
+  tests/component/test_distillation.cpp
+  tests/component/test_generation_run.cpp
+  tests/component/test_gpt2_greedy_golden.cpp
   ${MIXBENCH_COMPONENT_TEST_SOURCES})
-target_link_libraries(mixbench_component_tests PRIVATE mixbench_corpus)
+target_link_libraries(mixbench_component_tests PRIVATE mixbench_generation)
 
 # Acceptance runs need the real inputs (the GPT-2 snapshot and the WikiText-2
 # Parquet files behind weights/ and data/ symlinks), so the presets exclude the
 # label. Run: ctest --test-dir build/<preset> -L acceptance -R wikitext2 -V
 mixbench_add_test_suite(mixbench_acceptance_tests acceptance
-  tests/acceptance/test_wikitext2_token_digests.cpp)
+  tests/acceptance/test_wikitext2_token_digests.cpp
+  tests/acceptance/test_wikitext103_token_digests.cpp)
 target_link_libraries(mixbench_acceptance_tests PRIVATE mixbench_corpus)
 
 # Measurements run one real forward+backward per case; they assert only robust
@@ -317,85 +371,10 @@ target_link_libraries(mixbench_tokenize PRIVATE mixbench_corpus mixbench_warning
 # logit KL) on one model and writes CSV and Markdown into the config's output directory.
 add_executable(mixbench_probes apps/mixbench_probes.cpp)
 target_link_libraries(mixbench_probes PRIVATE mixbench_core mixbench_warnings)
-# --- Issue #26: staged distillation protocol and WikiText-103 data -----------
-# Kept in one section, added with target_sources, so the method folders and the
-# other tickets that edit the lists above do not collide with these lines.
-target_sources(mixbench_core PRIVATE
-  src/eval/logit_divergence.cpp
-  src/train/training_batches.cpp
-  src/train/training_stop_signals.cpp
-  src/train/learning_rate_groups.cpp
-  src/train/gradient_accumulation.cpp
-  src/train/grouped_adamw.cpp
-  src/config/yaml_fields.cpp
-  src/config/distillation_section.cpp
-  src/model/mixer_comparison.cpp
-  src/train/distillation_stage_plan.cpp
-  src/train/distillation_losses.cpp
-  src/train/distillation_models.cpp
-  src/train/distillation_objective.cpp
-  src/train/distillation_optimizer_groups.cpp
-  src/train/distillation_step.cpp
-  src/train/distillation_validation.cpp
-  src/train/distillation_checkpoint.cpp
-  src/train/distillation_log.cpp
-  src/train/distillation_calibration.cpp
-  src/train/distillation_runner.cpp)
-
 # --config distill-*.yaml runs the staged distillation protocol.
 add_executable(mixbench_distill apps/mixbench_distill.cpp)
 target_link_libraries(mixbench_distill PRIVATE mixbench_core mixbench_warnings)
-target_sources(mixbench_unit_tests PRIVATE
-  tests/unit/test_logit_divergence.cpp
-  tests/unit/test_training_batches.cpp
-  tests/unit/test_parameter_roles.cpp
-  tests/unit/test_grouped_adamw.cpp
-  tests/unit/test_learning_rate_groups.cpp
-  tests/unit/test_mixer_comparison.cpp
-  tests/unit/test_distillation_config.cpp
-  tests/unit/test_distillation_stage_plan.cpp
-  tests/unit/test_distillation_losses.cpp
-  tests/unit/test_distillation_optimizer_groups.cpp
-  tests/unit/test_distillation_models.cpp
-  tests/unit/test_distillation_calibration.cpp)
-target_sources(mixbench_component_tests PRIVATE
-  tests/component/test_distillation.cpp)
-# Skips, naming the missing file, without the data/wikitext-103-raw-v1 symlinks.
-# Run: ctest --test-dir build/<preset> -L acceptance -R WikiText103 -V
-target_sources(mixbench_acceptance_tests PRIVATE
-  tests/acceptance/test_wikitext103_token_digests.cpp)
-
-# --- Text generation comparison (mixbench_generate) ---------------------------
-# Sampling, the decoding loop, model loading and the Markdown report need only MLX, so they join
-# mixbench_core. The BPE decoder sits beside the encoder in mixbench_corpus. The run itself encodes
-# prompts, so it is its own small library on top of mixbench_corpus, which keeps Arrow, Parquet and
-# utf8proc out of every other app.
-target_sources(mixbench_core PRIVATE
-  src/config/generation_section.cpp
-  src/generate/next_token_sampler.cpp
-  src/generate/text_generation.cpp
-  src/generate/generation_models.cpp
-  src/reporting/generation_report.cpp)
-target_sources(mixbench_corpus PRIVATE
-  src/data/gpt2_detokenizer.cpp)
-add_library(mixbench_generation STATIC
-  src/generate/generation_run.cpp)
-target_link_libraries(mixbench_generation PUBLIC mixbench_corpus PRIVATE mixbench_warnings)
 
 # --config generate-*.yaml writes what each listed model says after each prompt, as Markdown.
 add_executable(mixbench_generate apps/mixbench_generate.cpp)
 target_link_libraries(mixbench_generate PRIVATE mixbench_generation mixbench_warnings)
-
-target_sources(mixbench_unit_tests PRIVATE
-  tests/unit/test_generation_config.cpp
-  tests/unit/test_gpt2_detokenizer.cpp
-  tests/unit/test_next_token_sampler.cpp
-  tests/unit/test_text_generation.cpp
-  tests/unit/test_generation_models.cpp
-  tests/unit/test_generation_report.cpp)
-# The run test drives the whole app on a tiny model; the golden test runs the real GPT-2 small on the
-# CPU and skips, naming the missing file, without the weights/ links.
-target_sources(mixbench_component_tests PRIVATE
-  tests/component/test_generation_run.cpp
-  tests/component/test_gpt2_greedy_golden.cpp)
-target_link_libraries(mixbench_component_tests PRIVATE mixbench_generation)

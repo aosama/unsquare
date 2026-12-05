@@ -68,27 +68,10 @@ constexpr std::array<std::string_view, 6> kGpuProfileKeys = {"mixer",      "sequ
                                                              "head_count", "output_directory", "report_title"};
 
 template <std::size_t key_count>
-bool is_known_key(const std::string& key_name, const std::array<std::string_view, key_count>& known_keys) {
-  for (const std::string_view known_key : known_keys) {
-    if (key_name == known_key) {
-      return true;
-    }
-  }
-  return false;
-}
-
-template <std::size_t key_count>
 void reject_unknown_keys(const YAML::Node& section, const std::string& section_name,
                          const std::array<std::string_view, key_count>& known_keys) {
-  for (const auto& key_and_node : section) {
-    if (!key_and_node.first.IsScalar()) {
-      throw std::invalid_argument("keys in the " + section_name + " section must be plain names");
-    }
-    const std::string key_name = key_and_node.first.Scalar();
-    if (!is_known_key(key_name, known_keys)) {
-      throw std::invalid_argument("unknown key '" + key_name + "' in " + section_name + " section");
-    }
-  }
+  yaml_fields::reject_unknown_keys(section, section_name,
+                                   std::vector<std::string_view>(known_keys.begin(), known_keys.end()));
 }
 
 YAML::Node require_mapping(const YAML::Node& document, const char* section_name) {
@@ -99,60 +82,16 @@ YAML::Node require_mapping(const YAML::Node& document, const char* section_name)
   return section;
 }
 
-YAML::Node require_key(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = section[key_name];
-  if (!key_node) {
-    throw std::invalid_argument(std::string("missing required key '") + key_name + "' in " + section_name);
-  }
-  return key_node;
-}
-
 std::string scalar_text(const YAML::Node& key_node) {
   return key_node.IsScalar() ? key_node.Scalar() : "a list or map";
 }
 
-int read_int(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = require_key(section, section_name, key_name);
-  try {
-    return key_node.as<int>();
-  } catch (const YAML::Exception&) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be an integer, got '" +
-                                scalar_text(key_node) + "'");
-  }
-}
-
-double read_double(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = require_key(section, section_name, key_name);
-  try {
-    const double parsed = key_node.as<double>();
-    if (!std::isfinite(parsed)) {
-      throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be a finite number, got '" +
-                                  scalar_text(key_node) + "'");
-    }
-    return parsed;
-  } catch (const YAML::Exception&) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be a number, got '" +
-                                scalar_text(key_node) + "'");
-  }
-}
-
-bool read_bool(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = require_key(section, section_name, key_name);
-  try {
-    return key_node.as<bool>();
-  } catch (const YAML::Exception&) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be true or false, got '" +
-                                scalar_text(key_node) + "'");
-  }
-}
-
-std::string read_text(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = require_key(section, section_name, key_name);
-  if (!key_node.IsScalar()) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be text");
-  }
-  return key_node.Scalar();
-}
+using yaml_fields::read_bool;
+using yaml_fields::read_double;
+using yaml_fields::read_int;
+using yaml_fields::read_positive_int_list;
+using yaml_fields::read_text;
+using yaml_fields::require_key;
 
 void require_positive(int number, const char* key_name) {
   if (number <= 0) {
@@ -307,23 +246,6 @@ EvaluationConfig read_evaluation(const YAML::Node& section) {
   require_positive(evaluation.micro_batch, "micro_batch");
   require_known_split(evaluation.split, "eval");
   return evaluation;
-}
-
-std::vector<int> read_positive_int_list(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node list_node = require_key(section, section_name, key_name);
-  if (!list_node.IsSequence() || list_node.size() == 0) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be a non-empty list");
-  }
-  std::vector<int> numbers;
-  for (const YAML::Node& entry : list_node) {
-    try {
-      numbers.push_back(entry.as<int>());
-    } catch (const YAML::Exception&) {
-      throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must list integers");
-    }
-    require_positive(numbers.back(), key_name);
-  }
-  return numbers;
 }
 
 LeakageProbeConfig read_leakage(const YAML::Node& section) {
