@@ -114,10 +114,11 @@ mx::array window_softmax_attention(const mx::array& queries, const mx::array& ke
                                                 stream);
   }
   const int token_count = queries.shape(2);
-  const int tile_length = std::min(window_size, token_count);
-  const mx::array query_tiles = cut_into_tiles(queries, tile_length, stream);
-  const mx::array key_band = with_previous_tile(cut_into_tiles(keys, tile_length, stream), stream);
-  const mx::array value_band = with_previous_tile(cut_into_tiles(values, tile_length, stream), stream);
+  // Tile by window_size (matching pre-sink banded_tile_attention bit-identically;
+  // callers with window_size + sinks >= token_count short-circuit to causal SDPA).
+  const mx::array query_tiles = cut_into_tiles(queries, window_size, stream);
+  const mx::array key_band = with_previous_tile(cut_into_tiles(keys, window_size, stream), stream);
+  const mx::array value_band = with_previous_tile(cut_into_tiles(values, window_size, stream), stream);
   const mx::array mixed_tiles = tiled_window_softmax_attention(
       query_tiles, keys, values, key_band, value_band, window_size, visible_sink_count, logit_scale,
       attention_dropout_probability, is_training, stream);
