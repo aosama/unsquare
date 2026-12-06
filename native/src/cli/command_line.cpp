@@ -13,11 +13,11 @@ void print_usage(const std::string& program_name, std::ostream& usage_error) {
 }
 
 ConfigOverride parse_set_argument(const std::string& assignment) {
-  const std::size_t equals_pos = assignment.find('=');
-  if (equals_pos == std::string::npos || equals_pos == 0 || equals_pos + 1 >= assignment.size()) {
+  const std::size_t equals_position = assignment.find('=');
+  if (equals_position == std::string::npos || equals_position == 0 || equals_position + 1 >= assignment.size()) {
     throw std::invalid_argument("--set expects key.path=value, got '" + assignment + "'");
   }
-  return ConfigOverride{assignment.substr(0, equals_pos), assignment.substr(equals_pos + 1)};
+  return ConfigOverride{assignment.substr(0, equals_position), assignment.substr(equals_position + 1)};
 }
 
 }  // namespace
@@ -34,13 +34,13 @@ std::optional<ExperimentConfig> load_experiment_from_command(int argument_count,
   }
   const std::string config_path = arguments[2];
   std::vector<ConfigOverride> overrides;
-  for (int arg_index = 3; arg_index < argument_count; arg_index += 2) {
-    if (arg_index + 1 >= argument_count || arguments[arg_index] == nullptr || arguments[arg_index + 1] == nullptr ||
-        std::string(arguments[arg_index]) != "--set") {
+  for (int argument_index = 3; argument_index < argument_count; argument_index += 2) {
+    if (argument_index + 1 >= argument_count || arguments[argument_index] == nullptr ||
+        arguments[argument_index + 1] == nullptr || std::string(arguments[argument_index]) != "--set") {
       print_usage(program_name, usage_error);
       return std::nullopt;
     }
-    overrides.push_back(parse_set_argument(arguments[arg_index + 1]));
+    overrides.push_back(parse_set_argument(arguments[argument_index + 1]));
   }
   return load_experiment_config(config_path, overrides);
 }

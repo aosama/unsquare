@@ -1,6 +1,7 @@
 #include "mixbench/gated_deltanet/unit_lower_inverse.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -68,10 +69,11 @@ const mx::fast::CustomKernelFunction& unit_lower_inverse_metal_kernel() {
       {"unit_lower"},
       {"inverse"},
       R"METAL(
-        uint matrix_index = threadgroup_position_in_grid.x;
+        ulong matrix_index = ulong(threadgroup_position_in_grid.x);
         uint col = thread_position_in_threadgroup.x;
         uint size = uint(unit_lower_shape[1]);
-        uint matrix_offset = matrix_index * size * size;
+        ulong size_u64 = ulong(size);
+        ulong matrix_offset = matrix_index * size_u64 * size_u64;
         device const T* matrix_in = unit_lower + matrix_offset;
         device T* matrix_out = inverse + matrix_offset;
 
@@ -108,21 +110,21 @@ const mx::fast::CustomKernelFunction& unit_lower_inverse_metal_kernel() {
   return kernel;
 }
 
-int leading_matrix_count(const mx::Shape& shape) {
+std::int64_t leading_matrix_count(const mx::Shape& shape) {
   std::int64_t matrix_count = 1;
   for (std::size_t axis = 0; axis + 2 < shape.size(); ++axis) {
     matrix_count *= shape[axis];
   }
-  return static_cast<int>(matrix_count);
+  return matrix_count;
 }
 
 mx::array invert_unit_lower_metal_forward(const mx::array& unit_lower, mx::StreamOrDevice stream) {
   const int size = unit_lower.shape(-1);
-  const int matrix_count = leading_matrix_count(unit_lower.shape());
+  const int matrix_count = static_cast<int>(leading_matrix_count(unit_lower.shape()));
   const int threads_per_group = size <= 32 ? 32 : 64;
-  const mx::array batched = mx::reshape(unit_lower, {matrix_count, size, size}, stream);
-  const std::vector<mx::array> outputs = unit_lower_inverse_metal_kernel()(
-      {batched},
+  const mx::array batched_unit_lower = mx::reshape(unit_lower, {matrix_count, size, size}, stream);
+  const std::vector<mx::array> inverse_outputs = unit_lower_inverse_metal_kernel()(
+      {batched_unit_lower},
       {{matrix_count, size, size}},
       {unit_lower.dtype()},
       {matrix_count * threads_per_group, 1, 1},
@@ -131,7 +133,7 @@ mx::array invert_unit_lower_metal_forward(const mx::array& unit_lower, mx::Strea
       std::nullopt,
       false,
       stream);
-  return mx::reshape(outputs[0], unit_lower.shape(), stream);
+  return mx::reshape(inverse_outputs[0], unit_lower.shape(), stream);
 }
 
 // Analytical VJP for X = M^-1: dL/dM = -strict_lower(X^T @ dL/dX @ X^T).
@@ -168,12 +170,16 @@ mx::array invert_unit_lower_generic(const mx::array& unit_lower, int size, mx::S
 }  // namespace
 
 mx::array invert_unit_lower_triangular(const mx::array& unit_lower, mx::StreamOrDevice stream) {
-  if (unit_lower.ndim() < 2 || unit_lower.shape(-1) != unit_lower.shape(-2)) {
-    throw std::invalid_argument("invert_unit_lower_triangular expects (..., n, n) matrices");
+  if (unit_lower.ndim() < 2 || unit_lower.shape(-1) != unit_lower.shape(-2) || unit_lower.shape(-1) < 1) {
+    throw std::invalid_argument("invert_unit_lower_triangular expects non-empty (..., n, n) matrices");
   }
   const int size = unit_lower.shape(-1);
+  const std::int64_t matrix_count = leading_matrix_count(unit_lower.shape());
+  const int threads_per_group = size <= 32 ? 32 : 64;
+  const bool grid_fits_int =
+      matrix_count > 0 && matrix_count <= std::numeric_limits<int>::max() / threads_per_group;
   const bool can_use_metal = mx::to_stream(stream).device == mx::Device::gpu && size >= 2 &&
-                             size <= kMetalMaxUnitLowerSize && leading_matrix_count(unit_lower.shape()) > 0;
+                             size <= kMetalMaxUnitLowerSize && grid_fits_int;
   if (can_use_metal) {
     return invert_unit_lower_metal_with_vjp(unit_lower, stream);
   }

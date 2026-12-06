@@ -46,6 +46,9 @@ class GenerationProgressTracker : public GenerationProgressObserver {
 
  private:
   void report() {
+    if (planned_token_count_ <= 0) {
+      return;
+    }
     reporter_.update(static_cast<double>(finished_token_count_) / static_cast<double>(planned_token_count_),
                      continuation_label_ + ", tokens " + std::to_string(finished_token_count_) + "/" +
                          std::to_string(planned_token_count_));
@@ -60,14 +63,16 @@ class GenerationProgressTracker : public GenerationProgressObserver {
 
 // The setup list says how the text was made, so a reader of the file alone can tell the models apart.
 std::vector<std::string> setup_lines(const ExperimentConfig& experiment, const GenerationConfig& generation) {
-  std::vector<std::string> lines;
-  lines.push_back("Sampling: " +
-                  sampling_description(generation.sampling, generation.max_new_tokens, generation.seed));
-  lines.push_back(std::string("Device: ") + (experiment.compute.device == ComputeDeviceKind::Gpu ? "gpu" : "cpu"));
+  std::vector<std::string> setup_description_lines;
+  setup_description_lines.push_back(
+      "Sampling: " + sampling_description(generation.sampling, generation.max_new_tokens, generation.seed));
+  setup_description_lines.push_back(std::string("Device: ") +
+                                    (experiment.compute.device == ComputeDeviceKind::Gpu ? "gpu" : "cpu"));
   for (const GenerationModelConfig& model_config : generation.models) {
-    lines.push_back("**" + escape_markdown_text(model_config.display_name) + "**: " + model_description(model_config));
+    setup_description_lines.push_back("**" + escape_markdown_text(model_config.display_name) +
+                                      "**: " + model_description(model_config));
   }
-  return lines;
+  return setup_description_lines;
 }
 
 std::vector<std::vector<std::int32_t>> encode_prompts(Gpt2Tokenizer& tokenizer, const GenerationConfig& generation) {
@@ -102,15 +107,18 @@ ModelContinuation continue_prompt(const GenerationModel& model, const Generation
   return model_continuation;
 }
 
-std::string format_decode_telemetry(const std::string& display_name, const PromptDecodeMetrics& metrics) {
-  const double tokens_per_second =
-      metrics.decode_seconds > 0.0 ? static_cast<double>(metrics.generated_tokens) / metrics.decode_seconds : 0.0;
-  const double state_mib = static_cast<double>(metrics.max_state_bytes) / (1024.0 * 1024.0);
-  std::ostringstream line;
-  line << "decode " << display_name << ": " << metrics.generated_tokens << " tokens in " << std::fixed
-       << std::setprecision(2) << metrics.decode_seconds << "s (" << std::setprecision(1) << tokens_per_second
-       << " tok/s), peak state " << std::setprecision(2) << state_mib << " MiB";
-  return line.str();
+std::string format_decode_telemetry(const std::string& display_name, const PromptDecodeMetrics& model_decode_metrics) {
+  const double tokens_per_second = model_decode_metrics.decode_seconds > 0.0
+                                       ? static_cast<double>(model_decode_metrics.generated_tokens) /
+                                             model_decode_metrics.decode_seconds
+                                       : 0.0;
+  const double state_mib = static_cast<double>(model_decode_metrics.max_state_bytes) / (1024.0 * 1024.0);
+  std::ostringstream telemetry_stream;
+  telemetry_stream << "decode " << display_name << ": " << model_decode_metrics.generated_tokens
+                   << " generated tokens in " << std::fixed << std::setprecision(2)
+                   << model_decode_metrics.decode_seconds << "s prefill+decode (" << std::setprecision(1)
+                   << tokens_per_second << " tok/s), peak state " << std::setprecision(2) << state_mib << " MiB";
+  return telemetry_stream.str();
 }
 
 // One model is loaded at a time and released before the next, so the comparison needs the memory of a
@@ -121,17 +129,17 @@ void run_every_model(const ExperimentConfig& experiment, const GenerationConfig&
   const mx::Device device = device_of(experiment);
   for (const GenerationModelConfig& model_config : generation.models) {
     const GenerationModel model = load_generation_model(experiment, model_config, device);
-    PromptDecodeMetrics metrics;
+    PromptDecodeMetrics model_decode_metrics;
     for (std::size_t prompt_index = 0; prompt_index < prompt_token_ids.size(); ++prompt_index) {
       progress_tracker.begin_continuation(model_config.display_name, static_cast<int>(prompt_index) + 1,
                                           generation.max_new_tokens);
       ModelContinuation model_continuation =
           continue_prompt(model, generation, prompt_token_ids[prompt_index], static_cast<int>(prompt_index),
-                          detokenizer, progress_tracker, metrics, device);
+                          detokenizer, progress_tracker, model_decode_metrics, device);
       model_continuation.model_name = model_config.display_name;
       report.prompt_comparisons[prompt_index].continuations.push_back(std::move(model_continuation));
     }
-    write_progress_line(output, format_decode_telemetry(model_config.display_name, metrics));
+    write_progress_line(output, format_decode_telemetry(model_config.display_name, model_decode_metrics));
   }
 }
 

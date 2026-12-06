@@ -1,5 +1,6 @@
 #include "flash_window_sinks_metal.hpp"
 
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,7 +29,7 @@ const mx::fast::CustomKernelFunction& flash_window_forward_simd_kernel() {
       {"queries", "keys", "values", "meta", "scale_arr"},
       {"output", "row_max", "row_denom", "row_argmax"},
       R"METAL(
-        uint bh = threadgroup_position_in_grid.y;
+        ulong bh = ulong(threadgroup_position_in_grid.y);
         uint tid = thread_position_in_threadgroup.x;
         uint lane = tid & 31u;
         uint sg = tid >> 5u;
@@ -38,8 +39,8 @@ const mx::fast::CustomKernelFunction& flash_window_forward_simd_kernel() {
         uint sink_count = uint(meta[1]);
         float scale = scale_arr[0];
 
-        uint bh_base = bh * token_count * 64u;
-        device const float* q_ptr = queries + bh_base + q_sg * 64u;
+        ulong bh_base = bh * ulong(token_count) * 64ul;
+        device const float* q_ptr = queries + bh_base + ulong(q_sg) * 64ul;
         device const float* k_base_all = keys + bh_base;
         device const float* v_base_all = values + bh_base;
 
@@ -142,14 +143,14 @@ const mx::fast::CustomKernelFunction& flash_window_forward_simd_kernel() {
           simdgroup_barrier(mem_flags::mem_threadgroup);
         }
 
-        device float* out_ptr = output + bh_base + q_sg * 64u;
+        device float* out_ptr = output + bh_base + ulong(q_sg) * 64ul;
         for (uint rr = 0u; rr < 8u; ++rr) {
           float inv_z = (NORM == 1) ? (1.0f / z_row[rr]) : 1.0f;
           out_ptr[rr * 64u + lane] = o_tile[sg][rr * 64u + lane] * inv_z;
           out_ptr[rr * 64u + lane + 32u] = o_tile[sg][rr * 64u + lane + 32u] * inv_z;
         }
         if (lane == 0u) {
-          uint row_base = bh * token_count + q_sg;
+          ulong row_base = bh * ulong(token_count) + ulong(q_sg);
           for (uint rr = 0u; rr < 8u; ++rr) {
             row_max[row_base + rr] = m_row[rr];
             row_denom[row_base + rr] = z_row[rr];
@@ -170,7 +171,7 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dq_simd_kernel() {
        "scale_arr"},
       {"grad_q", "row_d"},
       R"METAL(
-        uint bh = threadgroup_position_in_grid.y;
+        ulong bh = ulong(threadgroup_position_in_grid.y);
         uint tid = thread_position_in_threadgroup.x;
         uint lane = tid & 31u;
         uint sg = tid >> 5u;
@@ -180,11 +181,11 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dq_simd_kernel() {
         uint sink_count = uint(meta[1]);
         float scale = scale_arr[0];
 
-        uint bh_base = bh * token_count * 64u;
-        uint row_base = bh * token_count + q_sg;
-        device const float* q_ptr = queries + bh_base + q_sg * 64u;
-        device const float* o_ptr = output + bh_base + q_sg * 64u;
-        device const float* go_ptr = grad_out + bh_base + q_sg * 64u;
+        ulong bh_base = bh * ulong(token_count) * 64ul;
+        ulong row_base = bh * ulong(token_count) + ulong(q_sg);
+        device const float* q_ptr = queries + bh_base + ulong(q_sg) * 64ul;
+        device const float* o_ptr = output + bh_base + ulong(q_sg) * 64ul;
+        device const float* go_ptr = grad_out + bh_base + ulong(q_sg) * 64ul;
         device const float* k_base_all = keys + bh_base;
         device const float* v_base_all = values + bh_base;
 
@@ -310,7 +311,7 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dq_simd_kernel() {
           simdgroup_barrier(mem_flags::mem_threadgroup);
         }
 
-        device float* gq_ptr = grad_q + bh_base + q_sg * 64u;
+        device float* gq_ptr = grad_q + bh_base + ulong(q_sg) * 64ul;
         for (uint rr = 0u; rr < 8u; ++rr) {
           gq_ptr[rr * 64u + lane] = dq_tile[sg][rr * 64u + lane];
           gq_ptr[rr * 64u + lane + 32u] = dq_tile[sg][rr * 64u + lane + 32u];
@@ -335,7 +336,7 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_local_simd_kerne
        "scale_arr"},
       {"grad_k", "grad_v"},
       R"METAL(
-        uint bh = threadgroup_position_in_grid.y;
+        ulong bh = ulong(threadgroup_position_in_grid.y);
         uint tid = thread_position_in_threadgroup.x;
         uint lane = tid & 31u;
         uint sg = tid >> 5u;
@@ -344,11 +345,11 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_local_simd_kerne
         uint window_size = uint(meta[0]);
         float scale = scale_arr[0];
 
-        uint bh_base = bh * token_count * 64u;
+        ulong bh_base = bh * ulong(token_count) * 64ul;
         device const float* q_base_all = queries + bh_base;
         device const float* go_base_all = grad_out + bh_base;
-        device const float* k_ptr = keys + bh_base + k_sg * 64u;
-        device const float* v_ptr = values + bh_base + k_sg * 64u;
+        device const float* k_ptr = keys + bh_base + ulong(k_sg) * 64ul;
+        device const float* v_ptr = values + bh_base + ulong(k_sg) * 64ul;
 
         simdgroup_float8x8 k_mat[8];
         simdgroup_float8x8 v_mat[8];
@@ -368,8 +369,8 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_local_simd_kerne
         simdgroup_barrier(mem_flags::mem_threadgroup);
 
         uint first_q_block = k_sg & ~31u;
-        uint last_q = min(token_count - 1u, k_sg + 7u + window_size - 1u);
-        uint last_q_block = last_q & ~31u;
+        ulong last_q_u64 = min(ulong(token_count) - 1ul, ulong(k_sg) + 7ul + ulong(window_size) - 1ul);
+        uint last_q_block = uint(last_q_u64) & ~31u;
 
         for (uint q_base = first_q_block; q_base <= last_q_block; q_base += 32u) {
           device const float* q_blk = q_base_all + q_base * 64u;
@@ -415,7 +416,7 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_local_simd_kerne
           simdgroup_barrier(mem_flags::mem_threadgroup);
 
           uint q_pos = q_base + lane;
-          uint row_idx = bh * token_count + q_pos;
+          ulong row_idx = bh * ulong(token_count) + ulong(q_pos);
           float m_val = row_max[row_idx];
           float inv_z = (NORM == 1) ? (1.0f / row_denom[row_idx]) : 1.0f;
           float d_val = row_d[row_idx];
@@ -480,8 +481,8 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_local_simd_kerne
           simdgroup_barrier(mem_flags::mem_threadgroup);
         }
 
-        device float* gk_ptr = grad_k + bh_base + k_sg * 64u;
-        device float* gv_ptr = grad_v + bh_base + k_sg * 64u;
+        device float* gk_ptr = grad_k + bh_base + ulong(k_sg) * 64ul;
+        device float* gv_ptr = grad_v + bh_base + ulong(k_sg) * 64ul;
         for (uint rr = 0u; rr < 8u; ++rr) {
           gk_ptr[rr * 64u + lane] = dk_tile[sg][rr * 64u + lane];
           gk_ptr[rr * 64u + lane + 32u] = dk_tile[sg][rr * 64u + lane + 32u];
@@ -503,21 +504,21 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_sinks_kernel() {
        "scale_arr"},
       {"partial_dk", "partial_dv"},
       R"METAL(
-        uint block_idx = threadgroup_position_in_grid.x;
-        uint sink_idx = threadgroup_position_in_grid.y;
-        uint bh = threadgroup_position_in_grid.z;
+        ulong block_idx = ulong(threadgroup_position_in_grid.x);
+        ulong sink_idx = ulong(threadgroup_position_in_grid.y);
+        ulong bh = ulong(threadgroup_position_in_grid.z);
         uint lane = thread_position_in_threadgroup.x;
         uint token_count = uint(queries_shape[1]);
         uint window_size = uint(meta[0]);
-        uint sink_count = uint(meta[1]);
-        uint block_count = uint(meta[2]);
+        ulong sink_count = ulong(meta[1]);
+        ulong block_count = ulong(meta[2]);
         float scale = scale_arr[0];
 
-        uint bh_base = bh * token_count * 64u;
+        ulong bh_base = bh * ulong(token_count) * 64ul;
         device const float* q_base = queries + bh_base;
         device const float* go_base = grad_out + bh_base;
-        device const float* k_ptr = keys + bh_base + sink_idx * 64u;
-        device const float* v_ptr = values + bh_base + sink_idx * 64u;
+        device const float* k_ptr = keys + bh_base + sink_idx * 64ul;
+        device const float* v_ptr = values + bh_base + sink_idx * 64ul;
 
         float k0 = k_ptr[lane];
         float k1 = k_ptr[lane + 32u];
@@ -528,16 +529,17 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_sinks_kernel() {
         float dv0 = 0.0f;
         float dv1 = 0.0f;
 
-        uint q_start = sink_idx + window_size + block_idx * 256u;
-        uint q_end = min(token_count, q_start + 256u);
+        ulong q_start_u64 = sink_idx + ulong(window_size) + block_idx * 256ul;
+        uint q_start = uint(min(q_start_u64, ulong(token_count)));
+        uint q_end = uint(min(ulong(token_count), q_start_u64 + 256ul));
         for (uint q_pos = q_start; q_pos < q_end; ++q_pos) {
-          device const float* q_row = q_base + q_pos * 64u;
-          device const float* go_row = go_base + q_pos * 64u;
+          device const float* q_row = q_base + ulong(q_pos) * 64ul;
+          device const float* go_row = go_base + ulong(q_pos) * 64ul;
           float q0 = q_row[lane];
           float q1 = q_row[lane + 32u];
           float g0 = go_row[lane];
           float g1 = go_row[lane + 32u];
-          uint row_idx = bh * token_count + q_pos;
+          ulong row_idx = bh * ulong(token_count) + ulong(q_pos);
           float score = simd_sum(fma(q0, k0, q1 * k1)) * scale;
           float dv_sum = simd_sum(fma(g0, v0, g1 * v1));
           float m_val = row_max[row_idx];
@@ -555,7 +557,7 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_sinks_kernel() {
           dv1 = fma(w, g1, dv1);
         }
 
-        uint out_offset = ((bh * sink_count + sink_idx) * block_count + block_idx) * 64u;
+        ulong out_offset = ((bh * sink_count + sink_idx) * block_count + block_idx) * 64ul;
         partial_dk[out_offset + lane] = dk0;
         partial_dk[out_offset + lane + 32u] = dk1;
         partial_dv[out_offset + lane] = dv0;
@@ -566,111 +568,187 @@ const mx::fast::CustomKernelFunction& flash_window_backward_dkv_sinks_kernel() {
   return kernel;
 }
 
+// Output tuple indices returned by custom_vjp forward:
+//   kOutputValues:    (B, H, N, d) normalized O or shifted-exp numerator N
+//   kRowMax:          (B*H, N) float32 per-query maximum score
+//   kRowDenom4D:      (B, H, N, 1) public denominator for NORM==0 (carries cotangent grad_denom)
+//   kRowDenom2D:      (B*H, N) unreshaped denominator reused directly by backward kernels
+//   kRowArgmax:       (B*H, N) int32 winning key index for exact NORM==0 max-gradient routing
+enum FlashVjpOutputIndex : std::size_t {
+  kOutputValues = 0,
+  kRowMax = 1,
+  kRowDenom4D = 2,
+  kRowDenom2D = 3,
+  kRowArgmax = 4,
+};
+
+struct FlashWindowLaunchConfig {
+  int batch_size;
+  int head_count;
+  int token_count;
+  int head_dim;
+  int batch_head_count;
+  int query_block_count;
+  int window_size;
+  int visible_sink_count;
+  float logit_scale;
+  int normalize_output_flag;
+  mx::StreamOrDevice stream;
+};
+
+std::vector<mx::array> run_flash_window_forward(const FlashWindowLaunchConfig& launch,
+                                                const std::vector<mx::array>& inputs) {
+  const mx::array flattened_queries =
+      mx::reshape(inputs[0], {launch.batch_head_count, launch.token_count, launch.head_dim}, launch.stream);
+  const mx::array flattened_keys =
+      mx::reshape(inputs[1], {launch.batch_head_count, launch.token_count, launch.head_dim}, launch.stream);
+  const mx::array flattened_values =
+      mx::reshape(inputs[2], {launch.batch_head_count, launch.token_count, launch.head_dim}, launch.stream);
+  const mx::array window_metadata = mx::array({launch.window_size, launch.visible_sink_count}, {2}, mx::int32);
+  const mx::array logit_scale_tensor = mx::array({launch.logit_scale}, {1}, mx::float32);
+  const std::vector<mx::array> forward_outputs = flash_window_forward_simd_kernel()(
+      {flattened_queries, flattened_keys, flattened_values, window_metadata, logit_scale_tensor},
+      {{launch.batch_head_count, launch.token_count, launch.head_dim},
+       {launch.batch_head_count, launch.token_count},
+       {launch.batch_head_count, launch.token_count},
+       {launch.batch_head_count, launch.token_count}},
+      {mx::float32, mx::float32, mx::float32, mx::int32},
+      {launch.query_block_count * kThreadsPerGroup, launch.batch_head_count, 1},
+      {kThreadsPerGroup, 1, 1},
+      {{"NORM", launch.normalize_output_flag}},
+      std::nullopt,
+      false,
+      launch.stream);
+  return {mx::reshape(forward_outputs[0], {launch.batch_size, launch.head_count, launch.token_count, launch.head_dim},
+                      launch.stream),
+          forward_outputs[1],
+          mx::reshape(forward_outputs[2], {launch.batch_size, launch.head_count, launch.token_count, 1}, launch.stream),
+          forward_outputs[2],
+          forward_outputs[3]};
+}
+
+std::pair<mx::array, mx::array> accumulate_flash_sink_gradients(
+    const FlashWindowLaunchConfig& launch, const mx::array& flattened_queries, const mx::array& flattened_keys,
+    const mx::array& flattened_values, const std::vector<mx::array>& forward_outputs,
+    const mx::array& flattened_grad_output, const mx::array& flattened_grad_denom, const mx::array& row_dot_product,
+    const mx::array& logit_scale_tensor, mx::array flattened_grad_keys, mx::array flattened_grad_values) {
+  if (launch.visible_sink_count <= 0 || launch.token_count <= launch.window_size) {
+    return {std::move(flattened_grad_keys), std::move(flattened_grad_values)};
+  }
+  const int max_sink_queries = launch.token_count - launch.window_size;
+  const int block_count = (max_sink_queries + kSinkBackwardBlock - 1) / kSinkBackwardBlock;
+  const mx::array sink_metadata =
+      mx::array({launch.window_size, launch.visible_sink_count, block_count}, {3}, mx::int32);
+  const std::vector<mx::array> sink_partials = flash_window_backward_dkv_sinks_kernel()(
+      {flattened_queries, flattened_keys, flattened_values, forward_outputs[kRowMax], forward_outputs[kRowDenom2D],
+       forward_outputs[kRowArgmax], flattened_grad_output, flattened_grad_denom, row_dot_product, sink_metadata,
+       logit_scale_tensor},
+      {{launch.batch_head_count, launch.visible_sink_count, block_count, launch.head_dim},
+       {launch.batch_head_count, launch.visible_sink_count, block_count, launch.head_dim}},
+      {mx::float32, mx::float32},
+      {block_count * kSimdWidth, launch.visible_sink_count, launch.batch_head_count},
+      {kSimdWidth, 1, 1},
+      {{"NORM", launch.normalize_output_flag}},
+      std::nullopt,
+      false,
+      launch.stream);
+  const mx::array sink_grad_keys = mx::sum(sink_partials[0], 2, false, launch.stream);
+  const mx::array sink_grad_values = mx::sum(sink_partials[1], 2, false, launch.stream);
+  const mx::Shape sink_slice_stop{launch.batch_head_count, launch.visible_sink_count, launch.head_dim};
+  flattened_grad_keys = mx::slice_update(
+      flattened_grad_keys,
+      mx::add(mx::slice(flattened_grad_keys, {0, 0, 0}, sink_slice_stop, launch.stream), sink_grad_keys, launch.stream),
+      {0, 0, 0}, sink_slice_stop, launch.stream);
+  flattened_grad_values = mx::slice_update(
+      flattened_grad_values,
+      mx::add(mx::slice(flattened_grad_values, {0, 0, 0}, sink_slice_stop, launch.stream), sink_grad_values,
+              launch.stream),
+      {0, 0, 0}, sink_slice_stop, launch.stream);
+  return {std::move(flattened_grad_keys), std::move(flattened_grad_values)};
+}
+
+std::vector<mx::array> run_flash_window_backward(const FlashWindowLaunchConfig& launch,
+                                                 const std::vector<mx::array>& primals,
+                                                 const std::vector<mx::array>& cotangents,
+                                                 const std::vector<mx::array>& forward_outputs) {
+  const mx::array flattened_queries =
+      mx::reshape(primals[0], {launch.batch_head_count, launch.token_count, launch.head_dim}, launch.stream);
+  const mx::array flattened_keys =
+      mx::reshape(primals[1], {launch.batch_head_count, launch.token_count, launch.head_dim}, launch.stream);
+  const mx::array flattened_values =
+      mx::reshape(primals[2], {launch.batch_head_count, launch.token_count, launch.head_dim}, launch.stream);
+  const mx::array flattened_output = mx::reshape(
+      forward_outputs[kOutputValues], {launch.batch_head_count, launch.token_count, launch.head_dim}, launch.stream);
+  const mx::array flattened_grad_output = mx::reshape(
+      cotangents[kOutputValues], {launch.batch_head_count, launch.token_count, launch.head_dim}, launch.stream);
+  const mx::array flattened_grad_denom =
+      mx::reshape(cotangents[kRowDenom4D], {launch.batch_head_count, launch.token_count}, launch.stream);
+  const mx::array window_metadata = mx::array({launch.window_size, launch.visible_sink_count}, {2}, mx::int32);
+  const mx::array logit_scale_tensor = mx::array({launch.logit_scale}, {1}, mx::float32);
+
+  const std::vector<mx::array> grad_query_and_row_dot = flash_window_backward_dq_simd_kernel()(
+      {flattened_queries, flattened_keys, flattened_values, flattened_output, forward_outputs[kRowMax],
+       forward_outputs[kRowDenom2D], forward_outputs[kRowArgmax], flattened_grad_output, flattened_grad_denom,
+       window_metadata, logit_scale_tensor},
+      {{launch.batch_head_count, launch.token_count, launch.head_dim}, {launch.batch_head_count, launch.token_count}},
+      {mx::float32, mx::float32},
+      {launch.query_block_count * kThreadsPerGroup, launch.batch_head_count, 1},
+      {kThreadsPerGroup, 1, 1},
+      {{"NORM", launch.normalize_output_flag}},
+      std::nullopt,
+      false,
+      launch.stream);
+
+  const std::vector<mx::array> local_grad_key_value = flash_window_backward_dkv_local_simd_kernel()(
+      {flattened_queries, flattened_keys, flattened_values, forward_outputs[kRowMax], forward_outputs[kRowDenom2D],
+       forward_outputs[kRowArgmax], flattened_grad_output, flattened_grad_denom, grad_query_and_row_dot[1],
+       window_metadata, logit_scale_tensor},
+      {{launch.batch_head_count, launch.token_count, launch.head_dim},
+       {launch.batch_head_count, launch.token_count, launch.head_dim}},
+      {mx::float32, mx::float32},
+      {launch.query_block_count * kThreadsPerGroup, launch.batch_head_count, 1},
+      {kThreadsPerGroup, 1, 1},
+      {{"NORM", launch.normalize_output_flag}},
+      std::nullopt,
+      false,
+      launch.stream);
+
+  const auto [flattened_grad_keys, flattened_grad_values] = accumulate_flash_sink_gradients(
+      launch, flattened_queries, flattened_keys, flattened_values, forward_outputs, flattened_grad_output,
+      flattened_grad_denom, grad_query_and_row_dot[1], logit_scale_tensor, local_grad_key_value[0],
+      local_grad_key_value[1]);
+
+  return {mx::reshape(grad_query_and_row_dot[0],
+                      {launch.batch_size, launch.head_count, launch.token_count, launch.head_dim}, launch.stream),
+          mx::reshape(flattened_grad_keys, {launch.batch_size, launch.head_count, launch.token_count, launch.head_dim},
+                      launch.stream),
+          mx::reshape(flattened_grad_values,
+                      {launch.batch_size, launch.head_count, launch.token_count, launch.head_dim}, launch.stream)};
+}
+
 std::vector<mx::array> run_flash_window_vjp(const mx::array& queries, const mx::array& keys, const mx::array& values,
                                             int window_size, int visible_sink_count, float logit_scale,
                                             bool normalize_output, mx::StreamOrDevice stream) {
-  const int batch_size = queries.shape(0);
-  const int head_count = queries.shape(1);
-  const int token_count = queries.shape(2);
-  const int head_dim = queries.shape(3);
-  const int bh_count = batch_size * head_count;
-  const int q_groups = token_count / kFlashSimdBlock;
-  const int norm_flag = normalize_output ? 1 : 0;
-
-  auto forward = [batch_size, head_count, token_count, head_dim, bh_count, q_groups, window_size, visible_sink_count,
-                  logit_scale, norm_flag, stream](const std::vector<mx::array>& inputs) -> std::vector<mx::array> {
-    const mx::array flat_q = mx::reshape(inputs[0], {bh_count, token_count, head_dim}, stream);
-    const mx::array flat_k = mx::reshape(inputs[1], {bh_count, token_count, head_dim}, stream);
-    const mx::array flat_v = mx::reshape(inputs[2], {bh_count, token_count, head_dim}, stream);
-    const mx::array meta = mx::array({window_size, visible_sink_count}, {2}, mx::int32);
-    const mx::array scale_arr = mx::array({logit_scale}, {1}, mx::float32);
-    const std::vector<mx::array> raw = flash_window_forward_simd_kernel()(
-        {flat_q, flat_k, flat_v, meta, scale_arr},
-        {{bh_count, token_count, head_dim},
-         {bh_count, token_count},
-         {bh_count, token_count},
-         {bh_count, token_count}},
-        {mx::float32, mx::float32, mx::float32, mx::int32},
-        {q_groups * kThreadsPerGroup, bh_count, 1},
-        {kThreadsPerGroup, 1, 1},
-        {{"NORM", norm_flag}},
-        std::nullopt,
-        false,
-        stream);
-    return {mx::reshape(raw[0], {batch_size, head_count, token_count, head_dim}, stream),
-            raw[1],
-            mx::reshape(raw[2], {batch_size, head_count, token_count, 1}, stream),
-            raw[2],
-            raw[3]};
+  if (!can_use_flash_window_sinks_metal(queries, keys, values, window_size, visible_sink_count, stream)) {
+    throw std::invalid_argument(
+        "flash_window_sinks_metal requires GPU float32 (B, H, N, 64) inputs with N % 32 == 0 and 0 <= sinks <= 32");
+  }
+  const FlashWindowLaunchConfig launch{queries.shape(0),
+                                       queries.shape(1),
+                                       queries.shape(2),
+                                       queries.shape(3),
+                                       queries.shape(0) * queries.shape(1),
+                                       queries.shape(2) / kFlashSimdBlock,
+                                       window_size,
+                                       visible_sink_count,
+                                       logit_scale,
+                                       normalize_output ? 1 : 0,
+                                       stream};
+  auto forward = [launch](const std::vector<mx::array>& inputs) { return run_flash_window_forward(launch, inputs); };
+  auto backward = [launch](const std::vector<mx::array>& primals, const std::vector<mx::array>& cotangents,
+                           const std::vector<mx::array>& outputs) {
+    return run_flash_window_backward(launch, primals, cotangents, outputs);
   };
-
-  auto backward = [batch_size, head_count, token_count, head_dim, bh_count, q_groups, window_size, visible_sink_count,
-                   logit_scale, norm_flag, stream](const std::vector<mx::array>& primals,
-                                                   const std::vector<mx::array>& cotangents,
-                                                   const std::vector<mx::array>& outputs) -> std::vector<mx::array> {
-    const mx::array flat_q = mx::reshape(primals[0], {bh_count, token_count, head_dim}, stream);
-    const mx::array flat_k = mx::reshape(primals[1], {bh_count, token_count, head_dim}, stream);
-    const mx::array flat_v = mx::reshape(primals[2], {bh_count, token_count, head_dim}, stream);
-    const mx::array flat_out = mx::reshape(outputs[0], {bh_count, token_count, head_dim}, stream);
-    const mx::array flat_go = mx::reshape(cotangents[0], {bh_count, token_count, head_dim}, stream);
-    const mx::array flat_gz = mx::reshape(cotangents[2], {bh_count, token_count}, stream);
-    const mx::array meta = mx::array({window_size, visible_sink_count}, {2}, mx::int32);
-    const mx::array scale_arr = mx::array({logit_scale}, {1}, mx::float32);
-
-    const std::vector<mx::array> dq_out = flash_window_backward_dq_simd_kernel()(
-        {flat_q, flat_k, flat_v, flat_out, outputs[1], outputs[3], outputs[4], flat_go, flat_gz, meta, scale_arr},
-        {{bh_count, token_count, head_dim}, {bh_count, token_count}},
-        {mx::float32, mx::float32},
-        {q_groups * kThreadsPerGroup, bh_count, 1},
-        {kThreadsPerGroup, 1, 1},
-        {{"NORM", norm_flag}},
-        std::nullopt,
-        false,
-        stream);
-
-    const std::vector<mx::array> dkv_local = flash_window_backward_dkv_local_simd_kernel()(
-        {flat_q, flat_k, flat_v, outputs[1], outputs[3], outputs[4], flat_go, flat_gz, dq_out[1], meta, scale_arr},
-        {{bh_count, token_count, head_dim}, {bh_count, token_count, head_dim}},
-        {mx::float32, mx::float32},
-        {q_groups * kThreadsPerGroup, bh_count, 1},
-        {kThreadsPerGroup, 1, 1},
-        {{"NORM", norm_flag}},
-        std::nullopt,
-        false,
-        stream);
-
-    mx::array flat_dk = dkv_local[0];
-    mx::array flat_dv = dkv_local[1];
-    if (visible_sink_count > 0 && token_count > window_size) {
-      const int max_sink_queries = token_count - window_size;
-      const int block_count = (max_sink_queries + kSinkBackwardBlock - 1) / kSinkBackwardBlock;
-      const mx::array sink_meta = mx::array({window_size, visible_sink_count, block_count}, {3}, mx::int32);
-      const std::vector<mx::array> sink_partials = flash_window_backward_dkv_sinks_kernel()(
-          {flat_q, flat_k, flat_v, outputs[1], outputs[3], outputs[4], flat_go, flat_gz, dq_out[1], sink_meta,
-           scale_arr},
-          {{bh_count, visible_sink_count, block_count, head_dim},
-           {bh_count, visible_sink_count, block_count, head_dim}},
-          {mx::float32, mx::float32},
-          {block_count * kSimdWidth, visible_sink_count, bh_count},
-          {kSimdWidth, 1, 1},
-          {{"NORM", norm_flag}},
-          std::nullopt,
-          false,
-          stream);
-      const mx::array sink_dk = mx::sum(sink_partials[0], 2, false, stream);
-      const mx::array sink_dv = mx::sum(sink_partials[1], 2, false, stream);
-      const mx::Shape stop{bh_count, visible_sink_count, head_dim};
-      flat_dk = mx::slice_update(flat_dk, mx::add(mx::slice(flat_dk, {0, 0, 0}, stop, stream), sink_dk, stream),
-                                 {0, 0, 0}, stop, stream);
-      flat_dv = mx::slice_update(flat_dv, mx::add(mx::slice(flat_dv, {0, 0, 0}, stop, stream), sink_dv, stream),
-                                 {0, 0, 0}, stop, stream);
-    }
-
-    return {mx::reshape(dq_out[0], {batch_size, head_count, token_count, head_dim}, stream),
-            mx::reshape(flat_dk, {batch_size, head_count, token_count, head_dim}, stream),
-            mx::reshape(flat_dv, {batch_size, head_count, token_count, head_dim}, stream)};
-  };
-
   return mx::custom_vjp(forward, backward)({queries, keys, values});
 }
 

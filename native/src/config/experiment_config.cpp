@@ -442,6 +442,9 @@ YAML::Node deep_merge_yaml(const YAML::Node& base, const YAML::Node& overlay) {
   }
   YAML::Node merged = YAML::Clone(base);
   for (const auto& entry : overlay) {
+    if (!entry.first.IsScalar()) {
+      throw std::invalid_argument("YAML mapping keys must be plain scalar names");
+    }
     const std::string key = entry.first.Scalar();
     if (merged[key] && merged[key].IsMap() && entry.second.IsMap()) {
       merged[key] = deep_merge_yaml(merged[key], entry.second);
@@ -452,7 +455,8 @@ YAML::Node deep_merge_yaml(const YAML::Node& base, const YAML::Node& overlay) {
   return merged;
 }
 
-// Resolves optional `extends: <relative.yaml>` inheritance with cycle detection.
+// Resolves optional `extends: <path.yaml>` inheritance (resolved relative to the child file's
+// directory when relative) with cycle detection.
 YAML::Node load_merged_yaml_file(const std::filesystem::path& config_path,
                                  std::set<std::filesystem::path>& active_paths) {
   const std::filesystem::path canonical = std::filesystem::weakly_canonical(config_path);
@@ -462,7 +466,7 @@ YAML::Node load_merged_yaml_file(const std::filesystem::path& config_path,
   YAML::Node document = load_raw_yaml_file(config_path);
   if (const YAML::Node extends_node = document["extends"]) {
     if (!extends_node.IsScalar() || extends_node.Scalar().empty()) {
-      throw std::invalid_argument("extends must be a non-empty relative path in " + config_path.string());
+      throw std::invalid_argument("extends must be a non-empty config file path in " + config_path.string());
     }
     const std::filesystem::path parent_path = config_path.parent_path() / extends_node.Scalar();
     YAML::Node parent_document = load_merged_yaml_file(parent_path, active_paths);
@@ -473,43 +477,52 @@ YAML::Node load_merged_yaml_file(const std::filesystem::path& config_path,
   return document;
 }
 
-void apply_config_override(YAML::Node& document, const ConfigOverride& override_spec) {
-  if (override_spec.key_path.empty()) {
+std::vector<std::string> split_override_key_path(const std::string& key_path) {
+  if (key_path.empty()) {
     throw std::invalid_argument("--set key path must be non-empty");
   }
   std::vector<std::string> segments;
-  std::size_t start = 0;
+  std::size_t segment_start = 0;
   while (true) {
-    const std::size_t dot = override_spec.key_path.find('.', start);
-    const std::string segment =
-        dot == std::string::npos ? override_spec.key_path.substr(start) : override_spec.key_path.substr(start, dot - start);
+    const std::size_t dot_position = key_path.find('.', segment_start);
+    const std::string segment = dot_position == std::string::npos
+                                    ? key_path.substr(segment_start)
+                                    : key_path.substr(segment_start, dot_position - segment_start);
     if (segment.empty()) {
-      throw std::invalid_argument("invalid --set key path '" + override_spec.key_path + "'");
+      throw std::invalid_argument("invalid --set key path '" + key_path + "'");
     }
     segments.push_back(segment);
-    if (dot == std::string::npos) {
+    if (dot_position == std::string::npos) {
       break;
     }
-    start = dot + 1;
+    segment_start = dot_position + 1;
   }
+  return segments;
+}
+
+void apply_config_override(YAML::Node& document, const ConfigOverride& override_spec) {
+  const std::vector<std::string> segments = split_override_key_path(override_spec.key_path);
   YAML::Node parsed_value;
   try {
     parsed_value = YAML::Load(override_spec.yaml_value);
   } catch (const YAML::Exception& parse_error) {
     throw std::invalid_argument("invalid YAML value in --set '" + override_spec.key_path + "': " + parse_error.what());
   }
-  YAML::Node cursor = document;
+  if (!parsed_value || parsed_value.IsNull()) {
+    throw std::invalid_argument("--set value for '" + override_spec.key_path + "' must not be null or blank");
+  }
+  YAML::Node current_node = document;
   for (std::size_t segment_index = 0; segment_index + 1 < segments.size(); ++segment_index) {
     const std::string& segment = segments[segment_index];
-    if (!cursor[segment] || cursor[segment].IsNull()) {
-      cursor[segment] = YAML::Node(YAML::NodeType::Map);
-    } else if (!cursor[segment].IsMap()) {
+    if (!current_node[segment] || current_node[segment].IsNull()) {
+      current_node[segment] = YAML::Node(YAML::NodeType::Map);
+    } else if (!current_node[segment].IsMap()) {
       throw std::invalid_argument("cannot traverse through non-mapping key '" + segment + "' in --set '" +
                                   override_spec.key_path + "'");
     }
-    cursor.reset(cursor[segment]);
+    current_node.reset(current_node[segment]);
   }
-  cursor[segments.back()] = parsed_value;
+  current_node[segments.back()] = parsed_value;
 }
 
 ExperimentConfig parse_experiment_document(const YAML::Node& document) {
@@ -524,14 +537,14 @@ ExperimentConfig parse_experiment_document(const YAML::Node& document) {
   if (document["gpt2"]) {
     const YAML::Node gpt2_section = require_mapping(document, "gpt2");
     reject_unknown_keys(gpt2_section, "gpt2", kGpt2Keys);
-    Gpt2SourceConfig gpt2;
-    gpt2.head_count = read_int(gpt2_section, "gpt2", "head_count");
-    gpt2.weights_path = read_text(gpt2_section, "gpt2", "weights_path");
-    require_positive(gpt2.head_count, "head_count");
-    if (gpt2.weights_path.empty()) {
+    Gpt2SourceConfig gpt2_source;
+    gpt2_source.head_count = read_int(gpt2_section, "gpt2", "head_count");
+    gpt2_source.weights_path = read_text(gpt2_section, "gpt2", "weights_path");
+    require_positive(gpt2_source.head_count, "head_count");
+    if (gpt2_source.weights_path.empty()) {
       throw std::invalid_argument("gpt2 weights_path must be non-empty");
     }
-    experiment.gpt2 = gpt2;
+    experiment.gpt2 = gpt2_source;
   }
   if (document["data"]) {
     const YAML::Node data_section = require_mapping(document, "data");

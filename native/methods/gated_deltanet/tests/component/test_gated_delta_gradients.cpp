@@ -221,4 +221,22 @@ TEST(GatedDeltaGradientsSimd, should_match_cpu_autodiff_on_gpu_at_gpt2_head_widt
     EXPECT_TRUE(support::is_close(gpu_grads[index], support::widen_to_double(cpu_grads[index]), 1e-3, 1e-3))
         << "gradient index " << index;
   }
+
+  // Also cover partial-active SIMD groups (d_k=32), single-chunk scan (n=1), and empty-chunk rejection.
+  const mx::array q_single = mx::ones({1, 1, 1, 8, 32}, mx::float32, mx::Device::gpu);
+  const mx::array t_single = mx::zeros({1, 1, 1, 32, 32}, mx::float32, mx::Device::gpu);
+  const mx::array w_single = mx::ones({1, 1, 1, 32, 32}, mx::float32, mx::Device::gpu);
+  const gated_deltanet::CarriedReadout single_gpu = carrier.carry({q_single, t_single, w_single}, mx::Device::gpu);
+  const gated_deltanet::CarriedReadout single_cpu = carrier.carry(
+      {mx::ones({1, 1, 1, 8, 32}, mx::float32, mx::Device::cpu),
+       mx::zeros({1, 1, 1, 32, 32}, mx::float32, mx::Device::cpu),
+       mx::ones({1, 1, 1, 32, 32}, mx::float32, mx::Device::cpu)},
+      mx::Device::cpu);
+  EXPECT_TRUE(support::is_close(support::to_host_floats(single_gpu.final_state),
+                                support::widen_to_double(support::to_host_floats(single_cpu.final_state)), 1e-5, 1e-5));
+
+  const mx::array q_empty = mx::zeros({1, 1, 0, 8, 16}, mx::float32, mx::Device::cpu);
+  const mx::array t_empty = mx::zeros({1, 1, 0, 16, 16}, mx::float32, mx::Device::cpu);
+  const mx::array w_empty = mx::zeros({1, 1, 0, 16, 16}, mx::float32, mx::Device::cpu);
+  EXPECT_THROW(carrier.carry({q_empty, t_empty, w_empty}, mx::Device::cpu), std::invalid_argument);
 }

@@ -27,6 +27,9 @@ void require_matching_terms(const ChunkStateTerms& terms) {
     throw std::invalid_argument("chunk state terms must be rank 5");
   }
   const mx::Shape transition_shape{query_shape[0], query_shape[1], query_shape[2], query_shape[4], query_shape[4]};
+  if (query_shape[2] < 1) {
+    throw std::invalid_argument("chunk state terms must hold at least one chunk");
+  }
   if (terms.state_transitions.shape() != transition_shape ||
       mx::Shape(terms.state_writes.shape().begin(), terms.state_writes.shape().end() - 1) !=
           mx::Shape(transition_shape.begin(), transition_shape.end() - 1)) {
@@ -49,7 +52,7 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_forward_kernel() {
       {"transitions", "writes"},
       {"pre_states", "final_state"},
       R"METAL(
-        uint bh = threadgroup_position_in_grid.y;
+        ulong bh = ulong(threadgroup_position_in_grid.y);
         uint v_base = threadgroup_position_in_grid.x * 8u;
         uint tid = thread_position_in_threadgroup.x;
         uint lx = tid & 7u;
@@ -68,13 +71,13 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_forward_kernel() {
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
 
-        uint t_bh_base = bh * chunk_count * d_k * d_k;
-        uint w_bh_base = bh * chunk_count * d_k * d_v;
+        ulong t_bh_base = bh * ulong(chunk_count) * ulong(d_k) * ulong(d_k);
+        ulong w_bh_base = bh * ulong(chunk_count) * ulong(d_k) * ulong(d_v);
         uint slot = 0u;
 
         for (uint chunk = 0u; chunk < chunk_count; ++chunk) {
-          uint w_chunk_base = w_bh_base + chunk * d_k * d_v;
-          uint t_chunk_base = t_bh_base + chunk * d_k * d_k;
+          ulong w_chunk_base = w_bh_base + ulong(chunk) * ulong(d_k) * ulong(d_v);
+          ulong t_chunk_base = t_bh_base + ulong(chunk) * ulong(d_k) * ulong(d_k);
           uint next_slot = 1u - slot;
 
           // Record pre-chunk state S_t for batched readout Q @ S and backward grad_T.
@@ -115,9 +118,9 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_forward_kernel() {
         }
 
         if (valid_v) {
-          uint final_base = bh * d_k * d_v;
+          ulong final_base = bh * ulong(d_k) * ulong(d_v);
           for (uint r = ly; r < d_k; r += 8u) {
-            final_state[final_base + r * d_v + v] = T(state_buf[slot][r][lx]);
+            final_state[final_base + ulong(r) * ulong(d_v) + ulong(v)] = T(state_buf[slot][r][lx]);
           }
         }
       )METAL",
@@ -134,7 +137,7 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_backward_kernel() {
       {"transitions", "grad_pre_states", "grad_final_state"},
       {"grad_writes"},
       R"METAL(
-        uint bh = threadgroup_position_in_grid.y;
+        ulong bh = ulong(threadgroup_position_in_grid.y);
         uint v_base = threadgroup_position_in_grid.x * 8u;
         uint tid = thread_position_in_threadgroup.x;
         uint lx = tid & 7u;
@@ -148,20 +151,20 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_backward_kernel() {
         threadgroup float grad_buf[2][64][8];
         threadgroup float trans_tile[8][64];
 
-        uint final_base = bh * d_k * d_v;
+        ulong final_base = bh * ulong(d_k) * ulong(d_v);
         for (uint r = ly; r < d_k; r += 8u) {
-          grad_buf[0][r][lx] = valid_v ? float(grad_final_state[final_base + r * d_v + v]) : 0.0f;
+          grad_buf[0][r][lx] = valid_v ? float(grad_final_state[final_base + ulong(r) * ulong(d_v) + ulong(v)]) : 0.0f;
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
 
-        uint t_bh_base = bh * chunk_count * d_k * d_k;
-        uint w_bh_base = bh * chunk_count * d_k * d_v;
+        ulong t_bh_base = bh * ulong(chunk_count) * ulong(d_k) * ulong(d_k);
+        ulong w_bh_base = bh * ulong(chunk_count) * ulong(d_k) * ulong(d_v);
         uint slot = 0u;
 
         for (int chunk = int(chunk_count) - 1; chunk >= 0; --chunk) {
           uint chunk_u = uint(chunk);
-          uint w_chunk_base = w_bh_base + chunk_u * d_k * d_v;
-          uint t_chunk_base = t_bh_base + chunk_u * d_k * d_k;
+          ulong w_chunk_base = w_bh_base + ulong(chunk_u) * ulong(d_k) * ulong(d_v);
+          ulong t_chunk_base = t_bh_base + ulong(chunk_u) * ulong(d_k) * ulong(d_k);
           uint next_slot = 1u - slot;
 
           if (valid_v) {
@@ -224,7 +227,7 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_forward_simd_kernel() {
       {"transitions", "writes"},
       {"pre_states", "final_state"},
       R"METAL(
-        uint bh = threadgroup_position_in_grid.y;
+        ulong bh = ulong(threadgroup_position_in_grid.y);
         uint v_base = threadgroup_position_in_grid.x * 16u;
         uint tid = thread_position_in_threadgroup.x;
         uint sg = tid >> 5u;
@@ -234,17 +237,17 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_forward_simd_kernel() {
         uint r_sg = sg * 16u;
 
         threadgroup float s_buf[64 * 16];
-        for (uint idx = tid; idx < d_k * 16u; idx += 128u) {
-          s_buf[idx] = 0.0f;
+        for (uint element_offset = tid; element_offset < d_k * 16u; element_offset += 128u) {
+          s_buf[element_offset] = 0.0f;
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
 
-        uint t_bh_base = bh * chunk_count * d_k * d_k;
-        uint w_bh_base = bh * chunk_count * d_k * d_v;
+        ulong t_bh_base = bh * ulong(chunk_count) * ulong(d_k) * ulong(d_k);
+        ulong w_bh_base = bh * ulong(chunk_count) * ulong(d_k) * ulong(d_v);
 
         for (uint chunk = 0u; chunk < chunk_count; ++chunk) {
-          uint w_chunk_base = w_bh_base + chunk * d_k * d_v;
-          uint t_chunk_base = t_bh_base + chunk * d_k * d_k;
+          ulong w_chunk_base = w_bh_base + ulong(chunk) * ulong(d_k) * ulong(d_v);
+          ulong t_chunk_base = t_bh_base + ulong(chunk) * ulong(d_k) * ulong(d_k);
 
           for (uint idx = tid; idx < d_k * 16u; idx += 128u) {
             uint r = idx >> 4u;
@@ -293,11 +296,11 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_forward_simd_kernel() {
           }
         }
 
-        uint final_base = bh * d_k * d_v;
+        ulong final_base = bh * ulong(d_k) * ulong(d_v);
         for (uint idx = tid; idx < d_k * 16u; idx += 128u) {
           uint r = idx >> 4u;
           uint lv = idx & 15u;
-          final_state[final_base + r * d_v + v_base + lv] = s_buf[idx];
+          final_state[final_base + ulong(r) * ulong(d_v) + ulong(v_base + lv)] = s_buf[idx];
         }
       )METAL",
       "#include <metal_simdgroup_matrix>\n",
@@ -313,7 +316,7 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_backward_simd_kernel() 
       {"transitions", "grad_pre_states", "grad_final_state"},
       {"grad_writes"},
       R"METAL(
-        uint bh = threadgroup_position_in_grid.y;
+        ulong bh = ulong(threadgroup_position_in_grid.y);
         uint v_base = threadgroup_position_in_grid.x * 16u;
         uint tid = thread_position_in_threadgroup.x;
         uint sg = tid >> 5u;
@@ -323,21 +326,21 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_backward_simd_kernel() 
         uint r_sg = sg * 16u;
 
         threadgroup float g_buf[64 * 16];
-        uint final_base = bh * d_k * d_v;
+        ulong final_base = bh * ulong(d_k) * ulong(d_v);
         for (uint idx = tid; idx < d_k * 16u; idx += 128u) {
           uint r = idx >> 4u;
           uint lv = idx & 15u;
-          g_buf[idx] = grad_final_state[final_base + r * d_v + v_base + lv];
+          g_buf[idx] = grad_final_state[final_base + ulong(r) * ulong(d_v) + ulong(v_base + lv)];
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
 
-        uint t_bh_base = bh * chunk_count * d_k * d_k;
-        uint w_bh_base = bh * chunk_count * d_k * d_v;
+        ulong t_bh_base = bh * ulong(chunk_count) * ulong(d_k) * ulong(d_k);
+        ulong w_bh_base = bh * ulong(chunk_count) * ulong(d_k) * ulong(d_v);
 
         for (int chunk = int(chunk_count) - 1; chunk >= 0; --chunk) {
           uint chunk_u = uint(chunk);
-          uint w_chunk_base = w_bh_base + chunk_u * d_k * d_v;
-          uint t_chunk_base = t_bh_base + chunk_u * d_k * d_k;
+          ulong w_chunk_base = w_bh_base + ulong(chunk_u) * ulong(d_k) * ulong(d_v);
+          ulong t_chunk_base = t_bh_base + ulong(chunk_u) * ulong(d_k) * ulong(d_k);
 
           for (uint idx = tid; idx < d_k * 16u; idx += 128u) {
             uint r = idx >> 4u;
@@ -383,75 +386,111 @@ const mx::fast::CustomKernelFunction& affine_matrix_scan_backward_simd_kernel() 
   return kernel;
 }
 
+struct AffineScanLaunchConfig {
+  int batch_size;
+  int head_count;
+  int chunk_count;
+  int key_width;
+  int value_width;
+  int batch_head_count;
+  bool use_simd_matrix;
+  int value_tile_count;
+  int threads_per_group;
+  mx::Dtype scalar_dtype;
+  mx::StreamOrDevice stream;
+};
+
+std::vector<std::pair<std::string, mx::fast::TemplateArg>> scan_template_args(const AffineScanLaunchConfig& launch) {
+  if (launch.use_simd_matrix) {
+    return {};
+  }
+  return {{"T", launch.scalar_dtype}};
+}
+
+std::vector<mx::array> run_affine_scan_forward(const AffineScanLaunchConfig& launch, const mx::array& state_transitions,
+                                               const mx::array& state_writes) {
+  const mx::array flattened_transitions =
+      mx::reshape(state_transitions, {launch.batch_head_count, launch.chunk_count, launch.key_width, launch.key_width},
+                  launch.stream);
+  const mx::array flattened_writes =
+      mx::reshape(state_writes, {launch.batch_head_count, launch.chunk_count, launch.key_width, launch.value_width},
+                  launch.stream);
+  const auto& kernel =
+      launch.use_simd_matrix ? affine_matrix_scan_forward_simd_kernel() : affine_matrix_scan_forward_kernel();
+  const std::vector<mx::array> scan_outputs = kernel(
+      {flattened_transitions, flattened_writes},
+      {{launch.batch_head_count, launch.chunk_count, launch.key_width, launch.value_width},
+       {launch.batch_head_count, launch.key_width, launch.value_width}},
+      {launch.scalar_dtype, launch.scalar_dtype},
+      {launch.value_tile_count * launch.threads_per_group, launch.batch_head_count, 1},
+      {launch.threads_per_group, 1, 1},
+      scan_template_args(launch),
+      std::nullopt,
+      false,
+      launch.stream);
+  return {mx::reshape(scan_outputs[0],
+                      {launch.batch_size, launch.head_count, launch.chunk_count, launch.key_width, launch.value_width},
+                      launch.stream),
+          mx::reshape(scan_outputs[1], {launch.batch_size, launch.head_count, launch.key_width, launch.value_width},
+                      launch.stream)};
+}
+
+std::vector<mx::array> run_affine_scan_backward(const AffineScanLaunchConfig& launch, const mx::array& state_transitions,
+                                                const mx::array& grad_pre_states, const mx::array& grad_final_state,
+                                                const mx::array& pre_states) {
+  const mx::array flattened_transitions =
+      mx::reshape(state_transitions, {launch.batch_head_count, launch.chunk_count, launch.key_width, launch.key_width},
+                  launch.stream);
+  const mx::array flattened_grad_pre =
+      mx::reshape(grad_pre_states, {launch.batch_head_count, launch.chunk_count, launch.key_width, launch.value_width},
+                  launch.stream);
+  const mx::array flattened_grad_final =
+      mx::reshape(grad_final_state, {launch.batch_head_count, launch.key_width, launch.value_width}, launch.stream);
+  const auto& kernel =
+      launch.use_simd_matrix ? affine_matrix_scan_backward_simd_kernel() : affine_matrix_scan_backward_kernel();
+  const std::vector<mx::array> grad_writes_outputs = kernel(
+      {flattened_transitions, flattened_grad_pre, flattened_grad_final},
+      {{launch.batch_head_count, launch.chunk_count, launch.key_width, launch.value_width}},
+      {launch.scalar_dtype},
+      {launch.value_tile_count * launch.threads_per_group, launch.batch_head_count, 1},
+      {launch.threads_per_group, 1, 1},
+      scan_template_args(launch),
+      std::nullopt,
+      false,
+      launch.stream);
+  const mx::array grad_writes = mx::reshape(
+      grad_writes_outputs[0],
+      {launch.batch_size, launch.head_count, launch.chunk_count, launch.key_width, launch.value_width}, launch.stream);
+  const mx::array grad_transitions =
+      mx::matmul(grad_writes, mx::swapaxes(pre_states, -1, -2, launch.stream), launch.stream);
+  return {grad_transitions, grad_writes};
+}
+
 std::vector<mx::array> affine_matrix_scan_metal(const mx::array& state_transitions, const mx::array& state_writes,
                                                 mx::StreamOrDevice stream) {
-  const int batch_size = state_transitions.shape(0);
-  const int head_count = state_transitions.shape(1);
-  const int chunk_count = state_transitions.shape(2);
   const int key_width = state_transitions.shape(3);
   const int value_width = state_writes.shape(4);
-  const int bh_count = batch_size * head_count;
   const bool use_simd_matrix = state_transitions.dtype() == mx::float32 && state_writes.dtype() == mx::float32 &&
                                (key_width % 16 == 0) && (value_width % kSimdValueTile == 0);
-  const int value_tile_count = use_simd_matrix ? (value_width / kSimdValueTile)
-                                               : ((value_width + kMetalValueTile - 1) / kMetalValueTile);
-  const int threads_per_group = use_simd_matrix ? kSimdThreadsPerGroup : kMetalThreadsPerGroup;
-
-  auto forward = [batch_size, head_count, chunk_count, key_width, value_width, bh_count, use_simd_matrix,
-                  value_tile_count, threads_per_group, stream](
-                     const std::vector<mx::array>& inputs) -> std::vector<mx::array> {
-    const mx::array flat_t = mx::reshape(inputs[0], {bh_count, chunk_count, key_width, key_width}, stream);
-    const mx::array flat_w = mx::reshape(inputs[1], {bh_count, chunk_count, key_width, value_width}, stream);
-    const mx::Dtype dtype = inputs[0].dtype();
-    const std::vector<std::pair<std::string, mx::fast::TemplateArg>> template_args =
-        use_simd_matrix ? std::vector<std::pair<std::string, mx::fast::TemplateArg>>{}
-                        : std::vector<std::pair<std::string, mx::fast::TemplateArg>>{{"T", dtype}};
-    const auto& kernel =
-        use_simd_matrix ? affine_matrix_scan_forward_simd_kernel() : affine_matrix_scan_forward_kernel();
-    const std::vector<mx::array> raw_outputs = kernel(
-        {flat_t, flat_w},
-        {{bh_count, chunk_count, key_width, value_width}, {bh_count, key_width, value_width}},
-        {dtype, dtype},
-        {value_tile_count * threads_per_group, bh_count, 1},
-        {threads_per_group, 1, 1},
-        template_args,
-        std::nullopt,
-        false,
-        stream);
-    return {mx::reshape(raw_outputs[0], {batch_size, head_count, chunk_count, key_width, value_width}, stream),
-            mx::reshape(raw_outputs[1], {batch_size, head_count, key_width, value_width}, stream)};
+  const AffineScanLaunchConfig launch{
+      state_transitions.shape(0),
+      state_transitions.shape(1),
+      state_transitions.shape(2),
+      key_width,
+      value_width,
+      state_transitions.shape(0) * state_transitions.shape(1),
+      use_simd_matrix,
+      use_simd_matrix ? (value_width / kSimdValueTile) : ((value_width + kMetalValueTile - 1) / kMetalValueTile),
+      use_simd_matrix ? kSimdThreadsPerGroup : kMetalThreadsPerGroup,
+      state_transitions.dtype(),
+      stream};
+  auto forward = [launch](const std::vector<mx::array>& inputs) {
+    return run_affine_scan_forward(launch, inputs[0], inputs[1]);
   };
-
-  auto backward = [batch_size, head_count, chunk_count, key_width, value_width, bh_count, use_simd_matrix,
-                   value_tile_count, threads_per_group, stream](
-                      const std::vector<mx::array>& primals, const std::vector<mx::array>& cotangents,
-                      const std::vector<mx::array>& outputs) -> std::vector<mx::array> {
-    const mx::array flat_t = mx::reshape(primals[0], {bh_count, chunk_count, key_width, key_width}, stream);
-    const mx::array flat_grad_pre = mx::reshape(cotangents[0], {bh_count, chunk_count, key_width, value_width}, stream);
-    const mx::array flat_grad_final = mx::reshape(cotangents[1], {bh_count, key_width, value_width}, stream);
-    const mx::Dtype dtype = primals[0].dtype();
-    const std::vector<std::pair<std::string, mx::fast::TemplateArg>> template_args =
-        use_simd_matrix ? std::vector<std::pair<std::string, mx::fast::TemplateArg>>{}
-                        : std::vector<std::pair<std::string, mx::fast::TemplateArg>>{{"T", dtype}};
-    const auto& kernel =
-        use_simd_matrix ? affine_matrix_scan_backward_simd_kernel() : affine_matrix_scan_backward_kernel();
-    const std::vector<mx::array> raw_grad_w = kernel(
-        {flat_t, flat_grad_pre, flat_grad_final},
-        {{bh_count, chunk_count, key_width, value_width}},
-        {dtype},
-        {value_tile_count * threads_per_group, bh_count, 1},
-        {threads_per_group, 1, 1},
-        template_args,
-        std::nullopt,
-        false,
-        stream);
-    const mx::array grad_writes =
-        mx::reshape(raw_grad_w[0], {batch_size, head_count, chunk_count, key_width, value_width}, stream);
-    const mx::array grad_transitions =
-        mx::matmul(grad_writes, mx::swapaxes(outputs[0], -1, -2, stream), stream);
-    return {grad_transitions, grad_writes};
+  auto backward = [launch](const std::vector<mx::array>& primals, const std::vector<mx::array>& cotangents,
+                           const std::vector<mx::array>& outputs) {
+    return run_affine_scan_backward(launch, primals[0], cotangents[0], cotangents[1], outputs[0]);
   };
-
   return mx::custom_vjp(forward, backward)({state_transitions, state_writes});
 }
 
@@ -487,12 +526,17 @@ CarriedReadout SingleStateCarrier::carry(const ChunkStateTerms& terms, mx::Strea
   const int chunk_count = terms.state_transitions.shape(2);
   const int key_width = terms.state_transitions.shape(3);
   const int value_width = terms.state_writes.shape(4);
-  const bool can_use_metal = mx::to_stream(stream).device == mx::Device::gpu && batch_size > 0 && head_count > 0 &&
-                             chunk_count > 0 && key_width > 0 && key_width <= kMetalMaxStateDim && value_width > 0;
+  const bool matching_floating_dtypes =
+      terms.state_transitions.dtype() == terms.state_writes.dtype() &&
+      mx::issubdtype(terms.state_transitions.dtype(), mx::floating);
+  const bool can_use_metal = mx::to_stream(stream).device == mx::Device::gpu && matching_floating_dtypes &&
+                             batch_size > 0 && head_count > 0 && chunk_count > 0 && key_width > 0 &&
+                             key_width <= kMetalMaxStateDim && value_width > 0;
   if (can_use_metal) {
-    const std::vector<mx::array> scanned = affine_matrix_scan_metal(terms.state_transitions, terms.state_writes, stream);
-    const mx::array inter_chunk_output = mx::matmul(terms.effective_queries, scanned[0], stream);
-    return CarriedReadout{inter_chunk_output, scanned[1]};
+    const std::vector<mx::array> scanned_states =
+        affine_matrix_scan_metal(terms.state_transitions, terms.state_writes, stream);
+    const mx::array inter_chunk_output = mx::matmul(terms.effective_queries, scanned_states[0], stream);
+    return CarriedReadout{inter_chunk_output, scanned_states[1]};
   }
   return carry_generic(terms, stream);
 }

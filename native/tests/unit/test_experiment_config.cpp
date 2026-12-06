@@ -439,6 +439,25 @@ TEST(ExperimentConfig, should_merge_extends_inheritance_and_apply_cli_set_overri
   char bad_override[] = "compute.bogus_key=1";
   char* bad_args[] = {program, flag_cfg, path_str.data(), flag_set, bad_override};
   EXPECT_THROW(mixbench::load_experiment_from_command(5, bad_args, usage), std::invalid_argument);
+
+  char missing_eq[] = "compute.device";
+  char* no_eq_args[] = {program, flag_cfg, path_str.data(), flag_set, missing_eq};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, no_eq_args, usage), std::invalid_argument);
+
+  char empty_seg[] = "compute..device=gpu";
+  char* empty_seg_args[] = {program, flag_cfg, path_str.data(), flag_set, empty_seg};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, empty_seg_args, usage), std::invalid_argument);
+
+  char scalar_traverse[] = "compute.device.sub=1";
+  char* scalar_args[] = {program, flag_cfg, path_str.data(), flag_set, scalar_traverse};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, scalar_args, usage), std::invalid_argument);
+
+  char blank_val[] = "compute.device=   ";
+  char* blank_args[] = {program, flag_cfg, path_str.data(), flag_set, blank_val};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, blank_args, usage), std::invalid_argument);
+
+  char* trailing_set_args[] = {program, flag_cfg, path_str.data(), flag_set};
+  EXPECT_FALSE(mixbench::load_experiment_from_command(4, trailing_set_args, usage).has_value());
 }
 
 TEST(ExperimentConfig, should_reject_cyclic_extends_inheritance) {

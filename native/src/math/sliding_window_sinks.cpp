@@ -83,9 +83,30 @@ mx::array window_sink_visibility_mask(int tile_count, int tile_length, int windo
   return mx::greater_equal(mx::subtract(query_position, sink_position, stream), mx::array(window_size), stream);
 }
 
+void validate_window_attention_inputs(const mx::array& queries, const mx::array& keys, const mx::array& values,
+                                      int window_size, int visible_sink_count) {
+  if (queries.ndim() != 4 || keys.ndim() != 4 || values.ndim() != 4) {
+    throw std::invalid_argument("window attention expects rank-4 (B, H, N, d) queries, keys, and values");
+  }
+  if (queries.shape(0) != keys.shape(0) || queries.shape(0) != values.shape(0) ||
+      queries.shape(1) != keys.shape(1) || queries.shape(1) != values.shape(1) ||
+      queries.shape(2) != keys.shape(2) || queries.shape(2) != values.shape(2) ||
+      queries.shape(3) != keys.shape(3) || queries.shape(2) < 1) {
+    throw std::invalid_argument("window attention requires matching (B, H, N >= 1) and equal query/key widths");
+  }
+  if (window_size < 1) {
+    throw std::invalid_argument("window_size must be >= 1, got " + std::to_string(window_size));
+  }
+  if (visible_sink_count < 0 || visible_sink_count > queries.shape(2)) {
+    throw std::invalid_argument("visible_sink_count must be in [0, token_count], got " +
+                                std::to_string(visible_sink_count));
+  }
+}
+
 mx::array window_softmax_attention(const mx::array& queries, const mx::array& keys, const mx::array& values,
                                    int window_size, int visible_sink_count, float logit_scale,
                                    float attention_dropout_probability, bool is_training, mx::StreamOrDevice stream) {
+  validate_window_attention_inputs(queries, keys, values, window_size, visible_sink_count);
   const bool has_active_dropout = is_training && attention_dropout_probability > 0.0f;
   if (!has_active_dropout &&
       can_use_flash_window_sinks_metal(queries, keys, values, window_size, visible_sink_count, stream)) {
@@ -93,9 +114,10 @@ mx::array window_softmax_attention(const mx::array& queries, const mx::array& ke
                                                 stream);
   }
   const int token_count = queries.shape(2);
-  const mx::array query_tiles = cut_into_tiles(queries, window_size, stream);
-  const mx::array key_band = with_previous_tile(cut_into_tiles(keys, window_size, stream), stream);
-  const mx::array value_band = with_previous_tile(cut_into_tiles(values, window_size, stream), stream);
+  const int tile_length = std::min(window_size, token_count);
+  const mx::array query_tiles = cut_into_tiles(queries, tile_length, stream);
+  const mx::array key_band = with_previous_tile(cut_into_tiles(keys, tile_length, stream), stream);
+  const mx::array value_band = with_previous_tile(cut_into_tiles(values, tile_length, stream), stream);
   const mx::array mixed_tiles = tiled_window_softmax_attention(
       query_tiles, keys, values, key_band, value_band, window_size, visible_sink_count, logit_scale,
       attention_dropout_probability, is_training, stream);
@@ -105,6 +127,7 @@ mx::array window_softmax_attention(const mx::array& queries, const mx::array& ke
 WindowedAttentionSums window_shifted_sums(const mx::array& queries, const mx::array& keys, const mx::array& values,
                                           int window_size, int visible_sink_count, float logit_scale,
                                           mx::StreamOrDevice stream) {
+  validate_window_attention_inputs(queries, keys, values, window_size, visible_sink_count);
   if (can_use_flash_window_sinks_metal(queries, keys, values, window_size, visible_sink_count, stream)) {
     return flash_window_shifted_sums_metal(queries, keys, values, window_size, visible_sink_count, logit_scale, stream);
   }
@@ -113,10 +136,10 @@ WindowedAttentionSums window_shifted_sums(const mx::array& queries, const mx::ar
   const mx::array query_tiles = cut_into_tiles(queries, chunk_length, stream);
   const mx::array key_band = with_previous_tile(cut_into_tiles(keys, chunk_length, stream), stream);
   const mx::array value_band = with_previous_tile(cut_into_tiles(values, chunk_length, stream), stream);
-  const WindowedAttentionSums tiled = tiled_window_shifted_sums(
+  const WindowedAttentionSums tiled_sums = tiled_window_shifted_sums(
       query_tiles, keys, values, key_band, value_band, window_size, visible_sink_count, logit_scale, stream);
-  return WindowedAttentionSums{untile_sequence(tiled.numerator, token_count, stream),
-                               untile_sequence(tiled.denominator, token_count, stream)};
+  return WindowedAttentionSums{untile_sequence(tiled_sums.numerator, token_count, stream),
+                               untile_sequence(tiled_sums.denominator, token_count, stream)};
 }
 
 WindowedAttentionSums tiled_window_shifted_sums(const mx::array& query_tiles, const mx::array& keys,
@@ -226,18 +249,24 @@ RingSinkKvCache::VisibleEntries RingSinkKvCache::visible_entries() const {
 }
 
 mx::array RingSinkKvCache::attend_softmax(const mx::array& query_row, float logit_scale) const {
-  const VisibleEntries visible = visible_entries();
-  const mx::array scores = scaled_dot_scores(query_row, visible.keys, logit_scale, stream_);
+  if (tokens_seen_ == 0) {
+    throw std::invalid_argument("RingSinkKvCache::attend_softmax requires at least one appended token");
+  }
+  const VisibleEntries visible_entries = this->visible_entries();
+  const mx::array scores = scaled_dot_scores(query_row, visible_entries.keys, logit_scale, stream_);
   const mx::array weights = mx::softmax(scores, -1, /*precise=*/true, stream_);
-  return mx::matmul(weights, visible.values, stream_);
+  return mx::matmul(weights, visible_entries.values, stream_);
 }
 
 WindowedAttentionSums RingSinkKvCache::attend_shifted_sums(const mx::array& query_row, float logit_scale) const {
-  const VisibleEntries visible = visible_entries();
-  const mx::array scores = scaled_dot_scores(query_row, visible.keys, logit_scale, stream_);
+  if (tokens_seen_ == 0) {
+    throw std::invalid_argument("RingSinkKvCache::attend_shifted_sums requires at least one appended token");
+  }
+  const VisibleEntries visible_entries = this->visible_entries();
+  const mx::array scores = scaled_dot_scores(query_row, visible_entries.keys, logit_scale, stream_);
   const mx::array weights =
       mx::exp(mx::subtract(scores, mx::max(scores, -1, /*keepdims=*/true, stream_), stream_), stream_);
-  return WindowedAttentionSums{mx::matmul(weights, visible.values, stream_),
+  return WindowedAttentionSums{mx::matmul(weights, visible_entries.values, stream_),
                                mx::sum(weights, -1, /*keepdims=*/true, stream_)};
 }
 

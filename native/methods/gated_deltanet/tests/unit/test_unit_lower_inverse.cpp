@@ -1,4 +1,5 @@
 #include "mixbench/gated_deltanet/unit_lower_inverse.hpp"
+#include "mixbench/matmul_precision.hpp"
 
 #include <gtest/gtest.h>
 
@@ -126,4 +127,38 @@ TEST_P(GatedDeltaUnitLowerInverse, should_reject_vectors_and_non_square_matrices
                std::invalid_argument);
   EXPECT_THROW(gated_deltanet::invert_unit_lower_triangular(mx::ones({2, 4, 3}, mx::float32, GetParam()), GetParam()),
                std::invalid_argument);
+  EXPECT_THROW(gated_deltanet::invert_unit_lower_triangular(mx::zeros({1, 0, 0}, mx::float32, GetParam()), GetParam()),
+               std::invalid_argument);
+}
+
+TEST(GatedDeltaUnitLowerInverseVjp, should_match_cpu_vjp_on_gpu_and_zero_upper_and_diagonal_gradients) {
+  if (!mx::metal::is_available()) {
+    GTEST_SKIP() << "no Metal GPU available";
+  }
+  mixbench::apply_matmul_precision(mixbench::MatmulPrecision::Float32);
+  for (const int size : {2, 32, 33, 64}) {
+    SCOPED_TRACE("size=" + std::to_string(size));
+    const std::vector<float> input_host = random_unit_lower(2, size, 1.5f / static_cast<float>(size), 300 + size);
+    const std::vector<float> cot_host =
+        support::random_float_values(static_cast<std::size_t>(2) * size * size, 400 + size);
+    auto grad_on = [&](const mx::Device& device) {
+      const mx::array matrix = support::to_device_array(input_host, {2, size, size}, device);
+      const mx::array cot = support::to_device_array(cot_host, {2, size, size}, device);
+      auto loss = [&](const std::vector<mx::array>& args) -> std::vector<mx::array> {
+        const mx::array inv = gated_deltanet::invert_unit_lower_triangular(args[0], device);
+        return {mx::sum(mx::multiply(inv, cot, device), false, device)};
+      };
+      return support::to_host_floats(mx::value_and_grad(loss, std::vector<int>{0})({matrix}).second[0]);
+    };
+    const std::vector<float> cpu_grad = grad_on(mx::Device::cpu);
+    const std::vector<float> gpu_grad = grad_on(mx::Device::gpu);
+    EXPECT_TRUE(support::is_close(gpu_grad, support::widen_to_double(cpu_grad), 1e-3, 1e-3));
+    for (int batch_index = 0; batch_index < 2; ++batch_index) {
+      for (int row = 0; row < size; ++row) {
+        for (int col = row; col < size; ++col) {
+          EXPECT_EQ(gpu_grad[(static_cast<std::size_t>(batch_index) * size + row) * size + col], 0.0f);
+        }
+      }
+    }
+  }
 }

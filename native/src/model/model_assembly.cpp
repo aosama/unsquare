@@ -1,5 +1,6 @@
 #include "mixbench/model_assembly.hpp"
 
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -13,13 +14,13 @@ namespace mx = mlx::core;
 namespace mixbench {
 
 void evaluate_named_parameters(const NamedParameters& parameters) {
-  std::vector<mx::array> tensors;
-  tensors.reserve(parameters.size());
+  std::vector<mx::array> parameter_tensors;
+  parameter_tensors.reserve(parameters.size());
   for (const auto& [parameter_name, parameter] : parameters) {
-    tensors.push_back(parameter);
+    parameter_tensors.push_back(parameter);
   }
-  if (!tensors.empty()) {
-    mx::eval(tensors);
+  if (!parameter_tensors.empty()) {
+    mx::eval(parameter_tensors);
   }
 }
 
@@ -31,6 +32,9 @@ ImportedGpt2 load_gpt2_with_mixer(const ExperimentConfig& experiment, const Toke
 
 LoadedModel load_model(const ExperimentConfig& experiment, std::shared_ptr<const TokenMixer> mixer,
                        const std::string& checkpoint_path, mx::StreamOrDevice stream) {
+  if (!mixer) {
+    throw std::invalid_argument("load_model requires a non-null mixer");
+  }
   if (checkpoint_path.empty()) {
     ImportedGpt2 imported = load_gpt2_with_mixer(experiment, *mixer, stream);
     return LoadedModel{Gpt2ModelSpec{imported.architecture, std::move(mixer)}, std::move(imported.parameters)};
