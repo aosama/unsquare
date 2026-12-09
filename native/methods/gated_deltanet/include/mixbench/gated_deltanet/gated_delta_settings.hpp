@@ -21,6 +21,17 @@ struct GatedDeltaSettings {
   double initial_write_strength = 0.5;
   // The per-head factor on the unit-length query. 1 reads a stored value back at its own size.
   double initial_readout_scale = 1.0;
+  // Issue #34: optional intra-layer SlidingWindowWithSinks branch (0 disables the local window
+  // and keeps pure Gated DeltaNet). When > 0, every head blends exact local + sink softmax with
+  // the gated delta-rule branch for positions >= window_size + sink_tokens, and uses exact
+  // local + sink softmax for earlier positions.
+  int window_size = 0;
+  int sink_tokens = 0;
+  // Initial per-head blend weight gamma = sigmoid(window_gate_logit) in (0, 1) when window_size > 0.
+  double window_gate_initial_value = 0.5;
+  // LIGER-style (Lan et al., 2025/2026) key-reused decay-gate initialization: initializes
+  // decay_gate_weight from normalized head-averaged pretrained key projections instead of zeros.
+  bool key_reused_gate_init = false;
 };
 
 // Throws std::invalid_argument for a chunk below 1, a non-positive or inverted half-life range,

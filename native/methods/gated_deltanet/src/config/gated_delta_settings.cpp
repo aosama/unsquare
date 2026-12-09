@@ -15,9 +15,10 @@ namespace mixbench::gated_deltanet {
 namespace {
 
 constexpr const char* kSectionName = "gated_delta";
-constexpr std::array<std::string_view, 5> kKnownKeys = {"chunk_size", "shortest_half_life_tokens",
-                                                        "longest_half_life_tokens", "initial_write_strength",
-                                                        "initial_readout_scale"};
+constexpr std::array<std::string_view, 9> kKnownKeys = {
+    "chunk_size",       "shortest_half_life_tokens", "longest_half_life_tokens",
+    "initial_write_strength", "initial_readout_scale", "window_size",
+    "sink_tokens",      "window_gate_initial_value", "key_reused_gate_init"};
 
 template <typename ValueType>
 void read_optional_key(const YAML::Node& section, const char* key_name, const char* type_description,
@@ -51,6 +52,18 @@ void validate_gated_delta_settings(const GatedDeltaSettings& settings) {
   if (!(settings.initial_readout_scale > 0.0) || !std::isfinite(settings.initial_readout_scale)) {
     throw std::invalid_argument("gated_delta initial_readout_scale must be positive and finite");
   }
+  if (settings.window_size < 0) {
+    throw std::invalid_argument("gated_delta window_size must be >= 0, got " + std::to_string(settings.window_size));
+  }
+  if (settings.sink_tokens < 0) {
+    throw std::invalid_argument("gated_delta sink_tokens must be >= 0, got " + std::to_string(settings.sink_tokens));
+  }
+  if (settings.sink_tokens > 0 && settings.window_size == 0) {
+    throw std::invalid_argument("gated_delta sink_tokens > 0 requires window_size > 0");
+  }
+  if (!(settings.window_gate_initial_value > 0.0 && settings.window_gate_initial_value < 1.0)) {
+    throw std::invalid_argument("gated_delta window_gate_initial_value must lie strictly between 0 and 1");
+  }
 }
 
 GatedDeltaSettings parse_gated_delta_method_section(const std::string& section_yaml) {
@@ -62,6 +75,10 @@ GatedDeltaSettings parse_gated_delta_method_section(const std::string& section_y
   read_optional_key(section, "longest_half_life_tokens", "a number", settings.longest_half_life_tokens);
   read_optional_key(section, "initial_write_strength", "a number", settings.initial_write_strength);
   read_optional_key(section, "initial_readout_scale", "a number", settings.initial_readout_scale);
+  read_optional_key(section, "window_size", "an integer", settings.window_size);
+  read_optional_key(section, "sink_tokens", "an integer", settings.sink_tokens);
+  read_optional_key(section, "window_gate_initial_value", "a number", settings.window_gate_initial_value);
+  read_optional_key(section, "key_reused_gate_init", "a boolean", settings.key_reused_gate_init);
   validate_gated_delta_settings(settings);
   return settings;
 }

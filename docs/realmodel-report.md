@@ -131,3 +131,25 @@ Matched 10M-token (`306` steps × `32,768` tokens/step) WikiText-103 conversion 
 1. At just 10M tokens (1/8th of the full 80M headline budget), Hedgehog `w=64, sink_tokens=4` drops from `1828.97` zero-shot PPL to **`22.8052`** — beating zero-shot pretrained GPT-2 (`30.33`) by `7.52` PPL points and landing at **`1.1341x`** of the matched fine-tuned softmax control (`20.11`), within `3.4%` of the `#15` `<= 1.10x` bar.
 2. The per-position breakdown isolates the exact source of the gap: on positions `0–63` Hedgehog matches the fine-tuned control (`3.5648` vs `3.5788` NLL, `KL 0.0083`, `94.58%`/`96.65%` induction, `82.23%` MQAR `D=16`), whereas positions `256–1022` account for `+0.1543` nats (`KL 0.1776`) and near-zero far-past recall (`0.51%`/`0.22%` induction at `L=256/511`, `6.45%` MQAR at `D=64`).
 3. Additive linear attention saturates beyond the local window even after full Stage A + B + C distillation against a fine-tuned teacher. This empirically motivates advancing to **#35** (`bfloat16` compute to speed up 80M runs) and **#34** (intra-layer `SlidingWindowWithSinks` + `Gated DeltaNet` / `Log-Linear Gated DeltaNet` to add selective erase/overwrite far-past memory).
+
+## Intra-layer SlidingWindowWithSinks + Gated DeltaNet (Issue #34, 10M PoC)
+
+Matched 10M-token (`122 A + 122 B + 62 C = 306` steps) conversion of intra-layer `gated_delta` (`w=64, sink_tokens=4, window_gate_initial_value=0.85, key_reused_gate_init=true`, `native/configs/distill-gated-delta-intralayer-w64-sink4-poc.yaml`) trained in `compute.dtype: bfloat16` against the same `20.1094` PPL matched control teacher, with strict `float32` eval, closeness probes, and GPU causality audit. Logs are under `runs/issue-34-intralayer-poc10m/` and probe reports under `runs/probes/e2-gated-delta-intralayer-w64-sink4-poc10m/`.
+
+- **Stage progression:** Stage A (`4,098 tok/s`, val PPL `26.8728`, KL `0.2811`) → Stage B (`1,095 tok/s`, val PPL `24.4119`, KL `0.1839`) → Stage C (`1,338 tok/s`, val PPL `24.2333`, KL `0.1885`), WikiText-2 test PPL **`23.5487`** (`nll 3.15907`, **`1.1710x`** matched control, `0.7765x` pretrained GPT-2).
+- **Causality audit (`mixbench_leakage`, GPU `float32`):** Test A `6.5211`, Test B `3.4770`, Test C `3.4770 vs 3.6271` (`delta 0.1501`), **Test D = `0.000000`**, **Test E = `0.005844`** → **`causal-consistent` (PASS)**.
+
+| metric | matched control (`softmax`, 10M) | `hedgehog` (`w=64, s=4`, 10M) | intra-layer `gated_delta` (`w=64, s=4`, 10M) |
+| --- | ---: | ---: | ---: |
+| WikiText-2 test PPL | **`20.1094`** | **`22.8052`** (`1.1341x`) | `23.5487` (`1.1710x`) |
+| Induction `L = 16 / 64` top-1 | `94.90% / 98.83%` | **`94.58% / 96.65%`** | `92.29% / 93.87%` |
+| Induction `L = 256 / 511` top-1 | `98.91% / 98.65%` | `0.51% / 0.22%` | `0.47% / 0.25%` |
+| MQAR `D = 16 / 32 / 64` | `82.03% / 78.32% / 69.19%` | **`82.23% / 41.02% / 6.45%`** | `77.73% / 35.55% / 6.10%` |
+| Pos `0–63` NLL / KL to control | `3.5788` / `0.0000` | **`3.5648` / `0.0083`** | `3.5678` / `0.0216` |
+| Pos `64–255` NLL / KL to control | `3.1110` / `0.0000` | **`3.1697` / `0.0789`** | `3.1982` / `0.1163` |
+| Pos `256–1022` NLL / KL to control | `2.9255` / `0.0000` | **`3.0798` / `0.1776`** | `3.1152` / `0.2239` |
+| GPU Leakage Test D / E | — | `0.000000` / `0.010849` | **`0.000000` / `0.005844`** |
+
+**Findings:**
+1. Intra-layer window+sinks completely eliminates the alternating-layer recall failure (`92.3%/93.9%` local induction vs `11.6%/4.9%`, `23.55` PPL vs `~64` Stage-A PPL) with `D = 0.000000` causality.
+2. At the matched 10M-token WikiText-103 budget, **Hedgehog (`22.81`, `1.134x`) still leads intra-layer Gated DeltaNet (`23.55`, `1.171x`)** across both perplexity and local probes, and neither recovers `L = 256` induction from 10M tokens of WikiText-103 prose alone — suggesting that (a) for pure perplexity conversion, Hedgehog's normalized `exp(q·k)` + `phi(q)·phi(k)` hybrid (especially with `w=128/256` or full 80M tokens) is closer to softmax at low budgets, while (b) teaching DeltaNet to use its selective-overwrite state for exact long-range copying requires larger budgets (80M+) and/or recall-enriched distillation data and excluding in-window tokens from the delta branch.
