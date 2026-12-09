@@ -178,8 +178,8 @@ mx::array invert_unit_lower_triangular(const mx::array& unit_lower, mx::StreamOr
   const int threads_per_group = size <= 32 ? 32 : 64;
   const bool grid_fits_int =
       matrix_count > 0 && matrix_count <= std::numeric_limits<int>::max() / threads_per_group;
-  const bool can_use_metal = mx::to_stream(stream).device == mx::Device::gpu && size >= 2 &&
-                             size <= kMetalMaxUnitLowerSize && grid_fits_int;
+  const bool can_use_metal = mx::metal::is_available() && mx::to_stream(stream).device == mx::Device::gpu &&
+                             size >= 2 && size <= kMetalMaxUnitLowerSize && grid_fits_int;
   if (can_use_metal) {
     return invert_unit_lower_metal_with_vjp(unit_lower, stream);
   }

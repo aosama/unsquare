@@ -23,10 +23,13 @@ methods:
     initial_readout_scale: 1.0
   sliding_window:
     window_size: 64
+    sink_tokens: 4
   layered:
     layer_mixers: [gated_delta, sliding_window, gated_delta, sliding_window, gated_delta, sliding_window,
                    gated_delta, sliding_window, gated_delta, sliding_window, gated_delta, sliding_window]
 distillation:
+  teacher:
+    checkpoint_path: checkpoints/softmax-control-wikitext103.stage-C.safetensors
   student:
     mixer: layered
   micro_batch: 8
@@ -34,7 +37,7 @@ distillation:
   seed: 42
   resume: false
   checkpoint_directory: checkpoints
-  run_name: e2-gated-delta-window-hybrid
+  run_name: e2-gated-delta-window-hybrid-sink4
   save_every_steps: 25
   wall_clock_budget_seconds: 21600
   validation_block_count: 0

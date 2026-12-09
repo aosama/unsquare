@@ -1,0 +1,9 @@
+# #33 / #27 / #30: GPU causality probe (Tests A-E) on the converted Hedgehog w=64, sink_tokens=4
+# checkpoint (distill-hedgehog-w64.yaml, stage C), testing both the window-sink seam (split 64)
+# and non-power-of-two/mid-block splits.
+extends: leakage-hedgehog-w64-sink4.yaml
+compute:
+  device: gpu
+  matmul_precision: float32
+leakage:
+  checkpoint_path: checkpoints/e1-hedgehog-w64-sink4.stage-C.safetensors

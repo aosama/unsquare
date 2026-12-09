@@ -474,3 +474,57 @@ TEST(ExperimentConfig, should_reject_cyclic_extends_inheritance) {
   }
   EXPECT_THROW(mixbench::load_experiment_config(first), std::invalid_argument);
 }
+
+TEST(ExperimentConfig, should_apply_set_overrides_through_sequence_indices_and_reject_invalid_indices) {
+  const std::filesystem::path config_directory(MIXBENCH_CONFIG_DIR);
+  const std::filesystem::path control_path = config_directory / "distill-softmax-control-wikitext103.yaml";
+  const mixbench::ExperimentConfig overridden = mixbench::load_experiment_config(
+      control_path, {mixbench::ConfigOverride{"distillation.stages.0.log_every_steps", "1"},
+                     mixbench::ConfigOverride{"distillation.stages.0.budget_steps", "5"}});
+  const mixbench::DistillationConfig& distillation = mixbench::require_distillation(overridden);
+  ASSERT_EQ(distillation.stages.size(), 1u);
+  EXPECT_EQ(distillation.stages[0].log_every_steps, 1);
+  EXPECT_EQ(distillation.stages[0].budget_steps, 5);
+
+  EXPECT_THROW(mixbench::load_experiment_config(
+                   control_path, {mixbench::ConfigOverride{"distillation.stages.1.log_every_steps", "1"}}),
+               std::invalid_argument);
+  EXPECT_THROW(mixbench::load_experiment_config(
+                   control_path, {mixbench::ConfigOverride{"distillation.stages.-1.log_every_steps", "1"}}),
+               std::invalid_argument);
+  EXPECT_THROW(mixbench::load_experiment_config(
+                   control_path, {mixbench::ConfigOverride{"distillation.stages.abc.log_every_steps", "1"}}),
+               std::invalid_argument);
+  EXPECT_THROW(mixbench::load_experiment_config(
+                   control_path, {mixbench::ConfigOverride{"distillation.stages.+0.log_every_steps", "1"}}),
+               std::invalid_argument);
+  const std::filesystem::path leakage_path = config_directory / "leakage-hedgehog-w64-sink4.yaml";
+  const mixbench::ExperimentConfig updated_prefix = mixbench::load_experiment_config(
+      leakage_path, {mixbench::ConfigOverride{"leakage.prefix_lengths.0", "150"}});
+  EXPECT_EQ(mixbench::require_leakage(updated_prefix).prefix_lengths[0], 150);
+  EXPECT_THROW(mixbench::load_experiment_config(
+                   leakage_path, {mixbench::ConfigOverride{"leakage.prefix_lengths.0.sub", "1"}}),
+               std::invalid_argument);
+}
+
+TEST(ExperimentConfig, should_load_all_shortest_path_sink4_and_wikitext103_control_configs) {
+  const std::filesystem::path config_directory(MIXBENCH_CONFIG_DIR);
+  const mixbench::ExperimentConfig e1 =
+      mixbench::load_experiment_config(config_directory / "distill-hedgehog-w64.yaml");
+  EXPECT_NE(e1.method_sections.at("hedgehog").find("sink_tokens: 4"), std::string::npos);
+  EXPECT_EQ(mixbench::require_distillation(e1).teacher.checkpoint_path,
+            "checkpoints/softmax-control-wikitext103.stage-C.safetensors");
+  const mixbench::ExperimentConfig e2 =
+      mixbench::load_experiment_config(config_directory / "distill-gated-delta-window-hybrid.yaml");
+  EXPECT_NE(e2.method_sections.at("sliding_window").find("sink_tokens: 4"), std::string::npos);
+  EXPECT_EQ(mixbench::require_distillation(e2).teacher.checkpoint_path,
+            "checkpoints/softmax-control-wikitext103.stage-C.safetensors");
+  for (const char* config_name :
+       {"distill-softmax-control-wikitext103-poc.yaml", "distill-hedgehog-w64-sink4-poc.yaml",
+        "eval-softmax-control-wikitext103.yaml", "probes-softmax-control-wikitext103.yaml",
+        "eval-hedgehog-w64-sink4-converted.yaml", "probes-hedgehog-w64-sink4-converted.yaml",
+        "leakage-hedgehog-w64-sink4-converted.yaml", "probes-hedgehog-w64-sink4-stage-a-early.yaml",
+        "probes-gated-delta-window-hybrid-sink4-stage-a-early.yaml"}) {
+    EXPECT_NO_THROW(mixbench::load_experiment_config(config_directory / config_name)) << config_name;
+  }
+}

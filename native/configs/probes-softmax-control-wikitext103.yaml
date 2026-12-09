@@ -1,0 +1,6 @@
+# #33 / #25: closeness probes (induction, MQAR, per-position NLL/KL) on the matched
+# 80M-token WikiText-103 softmax control (distill-softmax-control-wikitext103.yaml).
+extends: probes-gpt2-pretrained.yaml
+probes:
+  checkpoint_path: checkpoints/softmax-control-wikitext103.stage-C.safetensors
+  output_directory: runs/probes/softmax-control-wikitext103

@@ -756,7 +756,9 @@ std::vector<mx::array> run_flash_window_vjp(const mx::array& queries, const mx::
 
 bool can_use_flash_window_sinks_metal(const mx::array& queries, const mx::array& keys, const mx::array& values,
                                       int window_size, int visible_sink_count, mx::StreamOrDevice stream) {
-  if (mx::to_stream(stream).device != mx::Device::gpu) {
+  // Guard on Metal availability explicitly so CUDA GPU builds fall back cleanly
+  // to the portable MLX tiled path instead of calling mx::fast::metal_kernel.
+  if (!mx::metal::is_available() || mx::to_stream(stream).device != mx::Device::gpu) {
     return false;
   }
   if (queries.ndim() != 4 || keys.ndim() != 4 || values.ndim() != 4) {

@@ -1,0 +1,23 @@
+# #33 PoC (<1h end-to-end): matched 10M-token (306-step) WikiText-103 softmax control
+# trained in tf32 (~22 min on GPU); evaluated and probed in strict float32.
+extends: distill-softmax-control-wikitext103.yaml
+compute:
+  matmul_precision: tf32
+distillation:
+  run_name: softmax-control-wikitext103-poc10m
+  wall_clock_budget_seconds: 3600
+  stages:
+    - name: C
+      enabled: true
+      objective: cross_entropy
+      budget_steps: 306
+      warmup_steps: 25
+      weight_decay: 0.05
+      gradient_clip_norm: 1.0
+      log_every_steps: 10
+      validate_every_steps: 100
+      embedding_dropout: 0.1
+      residual_dropout: 0.1
+      learning_rate_groups:
+        - {name: mixer, select: [mixer], peak: 1.0e-4, floor: 1.0e-5}
+        - {name: backbone, select: [backbone], peak: 1.0e-5, floor: 1.0e-5}

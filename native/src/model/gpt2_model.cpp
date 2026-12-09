@@ -168,12 +168,14 @@ mx::array language_model_mean_nll(const Gpt2ModelSpec& spec, const NamedParamete
   if (token_ids.ndim() != 2 || token_ids.shape(1) < 2) {
     throw std::invalid_argument("next-token loss needs a sequence of length at least 2");
   }
-  const mx::array logits = gpt2_logits(spec, parameters, token_ids, options, stream);
+  // Slice off the unused final position before the 50,257-wide LM head projection
+  // to avoid computing an unused logits row and its gradient.
+  const mx::array hidden_states = forward_hidden_states(spec, parameters, token_ids, options, nullptr, stream);
   const int batch_size = token_ids.shape(0);
   const int sequence_length = token_ids.shape(1);
-  const int vocabulary_size = spec.architecture.vocabulary_size;
-  const mx::array next_logits =
-      mx::slice(logits, {0, 0, 0}, {batch_size, sequence_length - 1, vocabulary_size}, stream);
+  const mx::array next_hidden =
+      mx::slice(hidden_states, {0, 0, 0}, {batch_size, sequence_length - 1, spec.architecture.d_model}, stream);
+  const mx::array next_logits = project_lm_head(spec.architecture, parameters, next_hidden, stream);
   const mx::array next_tokens = mx::slice(token_ids, {0, 1}, {batch_size, sequence_length}, stream);
   return mx::mean(mx::fast::cross_entropy(next_logits, next_tokens, stream), stream);
 }
