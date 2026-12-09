@@ -43,16 +43,20 @@ std::vector<mx::array> teacher_layer_targets(const DistillationModel& teacher, c
 }  // namespace
 
 TeacherSignals compute_teacher_signals(const DistillationModel& teacher, const DistillationStageConfig& stage,
-                                       const mx::array& token_ids, mx::StreamOrDevice stream) {
+                                       const mx::array& token_ids, mx::StreamOrDevice stream,
+                                       mx::Dtype compute_dtype) {
   TeacherSignals signals;
+  Gpt2ForwardOptions teacher_options;
+  teacher_options.compute_dtype = compute_dtype;
   if (stage.objective == DistillationObjective::LayerOutputMatching) {
     // The tapped forward's logits are never evaluated, so MLX never computes
     // the 50257-wide head for this objective.
-    const Gpt2TappedForward tapped = gpt2_logits_with_mixer_taps(teacher.spec, teacher.parameters, token_ids, {}, stream);
+    const Gpt2TappedForward tapped =
+        gpt2_logits_with_mixer_taps(teacher.spec, teacher.parameters, token_ids, teacher_options, stream);
     signals.mixer_inputs = tapped.taps.mixer_inputs;
     signals.layer_targets = teacher_layer_targets(teacher, stage, tapped.taps, stream);
   } else if (stage.objective == DistillationObjective::LogitKl) {
-    signals.logits.push_back(gpt2_logits(teacher.spec, teacher.parameters, token_ids, {}, stream));
+    signals.logits.push_back(gpt2_logits(teacher.spec, teacher.parameters, token_ids, teacher_options, stream));
   }
   std::vector<mx::array> teacher_tensors = signals.mixer_inputs;
   teacher_tensors.insert(teacher_tensors.end(), signals.layer_targets.begin(), signals.layer_targets.end());
@@ -86,6 +90,7 @@ std::vector<mx::array> StudentDistillationLoss::layer_matching_losses(const Name
 mx::array StudentDistillationLoss::whole_model_loss(const NamedParameters& parameters) const {
   Gpt2ForwardOptions options = stage_forward_options(*inputs_.stage);
   options.gradient_checkpointing = inputs_.gradient_checkpointing;
+  options.compute_dtype = inputs_.compute_dtype;
   if (inputs_.stage->objective == DistillationObjective::LogitKl) {
     const mx::array student_logits = gpt2_logits(inputs_.spec, parameters, inputs_.token_ids, options, inputs_.stream);
     return mean_teacher_student_kl(inputs_.teacher.logits.at(0), student_logits, inputs_.stream);

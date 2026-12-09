@@ -528,3 +528,16 @@ TEST(ExperimentConfig, should_load_all_shortest_path_sink4_and_wikitext103_contr
     EXPECT_NO_THROW(mixbench::load_experiment_config(config_directory / config_name)) << config_name;
   }
 }
+
+TEST(ExperimentConfig, should_parse_compute_dtype_and_reject_unknown_values) {
+  const mixbench::ExperimentConfig default_cfg = mixbench::parse_experiment_config("compute:\n  device: cpu\n");
+  EXPECT_EQ(default_cfg.compute.dtype, mixbench::ComputeDtype::Float32);
+  EXPECT_EQ(mixbench::compute_dtype_of(default_cfg), mlx::core::float32);
+
+  const mixbench::ExperimentConfig bf16_cfg =
+      mixbench::parse_experiment_config("compute:\n  device: gpu\n  dtype: bfloat16\n");
+  EXPECT_EQ(bf16_cfg.compute.dtype, mixbench::ComputeDtype::Bfloat16);
+  EXPECT_EQ(mixbench::compute_dtype_of(bf16_cfg), mlx::core::bfloat16);
+
+  EXPECT_THROW(mixbench::parse_experiment_config("compute:\n  device: cpu\n  dtype: float16\n"), std::invalid_argument);
+}

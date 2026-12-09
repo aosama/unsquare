@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <numeric>
 #include <stdexcept>
 #include <string>
@@ -7,6 +9,7 @@
 
 #include "mlx_test_support.hpp"
 #include "mixbench/gpt2_model.hpp"
+#include "mixbench/mixer_registry.hpp"
 #include "mixbench/softmax_attention/softmax_attention.hpp"
 #include "mixbench/parameter_roles.hpp"
 #include "tiny_gpt2.hpp"
@@ -186,6 +189,102 @@ TEST_P(Gpt2ModelTest, should_match_gradients_with_gradient_checkpointing) {
     };
     const float numeric = (eval_perturbed(eps) - eval_perturbed(-eps)) / (2.0f * eps);
     EXPECT_NEAR(analytic[coord], numeric, 2e-3f) << "coord " << coord;
+  }
+}
+
+TEST_P(Gpt2ModelTest, should_support_bfloat16_forward_backward_and_causality_across_mixers) {
+  support::TinyGpt2Shape shape;
+  shape.layer_count = 2;
+  shape.context_length = 8;
+  const mx::Device device = GetParam();
+
+  struct MixerCase {
+    std::string name;
+    mixbench::MethodSections sections;
+  };
+  const std::vector<MixerCase> cases = {
+      {"softmax", {}},
+      {"hedgehog", {{"hedgehog", "window_size: 4\nsink_tokens: 2\nfeature_map_init: kaiming\nwindow_gate_initial_value: 0.1\n"}}},
+      {"gated_delta", {{"gated_delta", "chunk_size: 4\n"}}},
+      {"log_linear_gated_delta", {{"log_linear_gated_delta", "chunk_size: 4\nmax_sequence_length: 8\n"}}},
+  };
+
+  const mx::array tokens = support::tiny_token_batch(1, 8, shape.vocabulary_size, 31, device);
+  std::vector<float> token_floats = support::to_host_floats(mx::astype(tokens, mx::float32));
+  std::vector<int32_t> altered_ids(8);
+  for (std::size_t i = 0; i < 8; ++i) {
+    altered_ids[i] = static_cast<int32_t>(token_floats[i]);
+  }
+  altered_ids[7] = (altered_ids[7] + 1) % shape.vocabulary_size;
+  const mx::array altered_tokens = mx::copy(mx::array(altered_ids.begin(), {1, 8}, mx::int32), device);
+
+  for (const MixerCase& test_case : cases) {
+    mixbench::ImportedGpt2 imported =
+        mixbench::import_hugging_face_gpt2(support::make_tiny_hugging_face_weights(shape, 23, device), shape.head_count,
+                                           device);
+    const std::shared_ptr<const mixbench::TokenMixer> mixer =
+        mixbench::make_token_mixer(test_case.name, test_case.sections);
+    for (int layer = 0; layer < shape.layer_count; ++layer) {
+      mixer->transplant_block(imported.parameters, layer, imported.architecture, device);
+    }
+    const mixbench::Gpt2ModelSpec spec{imported.architecture, mixer};
+
+    mixbench::Gpt2ForwardOptions f32_opts;
+    f32_opts.compute_dtype = mx::float32;
+    mixbench::Gpt2ForwardOptions bf16_opts;
+    bf16_opts.compute_dtype = mx::bfloat16;
+
+    const mx::array f32_logits = mixbench::gpt2_logits(spec, imported.parameters, tokens, f32_opts, device);
+    const mx::array bf16_logits = mixbench::gpt2_logits(spec, imported.parameters, tokens, bf16_opts, device);
+    const mx::array bf16_altered_logits =
+        mixbench::gpt2_logits(spec, imported.parameters, altered_tokens, bf16_opts, device);
+    mx::eval({f32_logits, bf16_logits, bf16_altered_logits});
+
+    EXPECT_EQ(bf16_logits.dtype(), mx::bfloat16) << test_case.name;
+    const std::vector<float> f32_host = support::to_host_floats(f32_logits);
+    const std::vector<float> bf16_host = support::to_host_floats(mx::astype(bf16_logits, mx::float32, device));
+    const std::vector<float> bf16_alt_host =
+        support::to_host_floats(mx::astype(bf16_altered_logits, mx::float32, device));
+    for (float v : bf16_host) {
+      ASSERT_TRUE(std::isfinite(v)) << test_case.name;
+    }
+    EXPECT_TRUE(support::is_close(bf16_host, support::widen_to_double(f32_host), 1e-1, 1e-1)) << test_case.name;
+
+    // Causality check in bfloat16: changing position 7 must not perturb positions 0..6.
+    const std::size_t prefix_entries = static_cast<std::size_t>(7 * shape.vocabulary_size);
+    double max_past_delta = 0.0;
+    for (std::size_t i = 0; i < prefix_entries; ++i) {
+      max_past_delta = std::max(max_past_delta, std::abs(static_cast<double>(bf16_host[i]) - bf16_alt_host[i]));
+    }
+    EXPECT_LE(max_past_delta, 1e-4) << test_case.name;
+
+    // Backward check: all parameter gradients stay finite and float32.
+    std::vector<std::string> names;
+    std::vector<mx::array> values;
+    for (const auto& [name, value] : imported.parameters) {
+      names.push_back(name);
+      values.push_back(value);
+    }
+    std::vector<int> argnums(names.size());
+    std::iota(argnums.begin(), argnums.end(), 0);
+    bf16_opts.is_training = true;
+    auto loss_fn = [&](const std::vector<mx::array>& args) -> std::vector<mx::array> {
+      mixbench::NamedParameters params;
+      for (std::size_t i = 0; i < names.size(); ++i) {
+        params.insert_or_assign(names[i], args[i]);
+      }
+      return {mixbench::language_model_mean_nll(spec, params, tokens, bf16_opts, device)};
+    };
+    auto [outputs, grads] = mx::value_and_grad(loss_fn, argnums)(values);
+    mx::eval(outputs);
+    mx::eval(grads);
+    EXPECT_TRUE(std::isfinite(outputs.at(0).item<float>())) << test_case.name;
+    for (std::size_t i = 0; i < grads.size(); ++i) {
+      EXPECT_EQ(grads[i].dtype(), mx::float32) << test_case.name << " " << names[i];
+      for (float g : support::to_host_floats(grads[i])) {
+        ASSERT_TRUE(std::isfinite(g)) << test_case.name << " " << names[i];
+      }
+    }
   }
 }
 

@@ -15,12 +15,15 @@ mx::array hedgehog_feature_map(const mx::array& head_inputs, const mx::array& fe
         "the feature map needs inputs (B, H, N, d) and one (d, d) weight per head, shape (H, d, d)");
   }
   // One batched matmul: (B, H, N, d) @ (H, d, d) broadcasts the weight over the batch.
-  const mx::array projected = mx::matmul(head_inputs, feature_map_weight, stream);
+  const mx::array cast_weight = feature_map_weight.dtype() == head_inputs.dtype()
+                                    ? feature_map_weight
+                                    : mx::astype(feature_map_weight, head_inputs.dtype(), stream);
+  const mx::array projected = mx::matmul(head_inputs, cast_weight, stream);
   // precise = true keeps the exponent sum in float32 even if a caller ever feeds half precision.
   const mx::array positive_half = mx::softmax(projected, -1, /*precise=*/true, stream);
   const mx::array negative_half = mx::softmax(mx::negative(projected, stream), -1, /*precise=*/true, stream);
   const mx::array features = mx::concatenate({positive_half, negative_half}, -1, stream);
-  return mx::maximum(features, mx::array(kFeatureFloor), stream);
+  return mx::maximum(features, mx::array(kFeatureFloor, features.dtype()), stream);
 }
 
 mx::array initialize_feature_map_weight(FeatureMapInitialization initialization, int head_count, int head_width,

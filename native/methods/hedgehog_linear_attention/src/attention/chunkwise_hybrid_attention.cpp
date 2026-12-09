@@ -93,10 +93,16 @@ WindowedAttentionSums linear_pair_branch(const mx::array& query_feature_chunks,
                                          const mx::array& previous_key_feature_chunks,
                                          const mx::array& previous_value_chunks, const mx::array& previous_chunk_mask,
                                          mx::StreamOrDevice stream) {
+  const mx::array float_queries =
+      query_feature_chunks.dtype() == mx::float32 ? query_feature_chunks : mx::astype(query_feature_chunks, mx::float32, stream);
+  const mx::array float_keys =
+      previous_key_feature_chunks.dtype() == mx::float32 ? previous_key_feature_chunks : mx::astype(previous_key_feature_chunks, mx::float32, stream);
+  const mx::array float_values =
+      previous_value_chunks.dtype() == mx::float32 ? previous_value_chunks : mx::astype(previous_value_chunks, mx::float32, stream);
   const mx::array affinity =
-      mx::matmul(query_feature_chunks, mx::swapaxes(previous_key_feature_chunks, -1, -2, stream), stream);
-  const mx::array kept_affinity = mx::where(previous_chunk_mask, affinity, mx::array(0.0f, affinity.dtype()), stream);
-  return WindowedAttentionSums{mx::matmul(kept_affinity, previous_value_chunks, stream),
+      mx::matmul(float_queries, mx::swapaxes(float_keys, -1, -2, stream), stream);
+  const mx::array kept_affinity = mx::where(previous_chunk_mask, affinity, mx::array(0.0f, mx::float32), stream);
+  return WindowedAttentionSums{mx::matmul(kept_affinity, float_values, stream),
                                mx::sum(kept_affinity, -1, /*keepdims=*/true, stream)};
 }
 
@@ -111,35 +117,38 @@ WindowedAttentionSums prefix_branch(const mx::array& query_feature_chunks, const
   const mx::Shape norm_shape{query_feature_chunks.shape(0), query_feature_chunks.shape(1), chunk_count,
                              query_feature_chunks.shape(3), 1};
   if (chunk_count <= kChunksBack) {
-    return WindowedAttentionSums{mx::zeros(output_shape, value_chunks.dtype(), stream),
-                                 mx::zeros(norm_shape, query_feature_chunks.dtype(), stream)};
+    return WindowedAttentionSums{mx::zeros(output_shape, mx::float32, stream),
+                                 mx::zeros(norm_shape, mx::float32, stream)};
   }
   const int active_chunks = chunk_count - kChunksBack;
-  const mx::array active_key_features = mx::slice(
-      key_feature_chunks, {0, 0, 0, 0, 0},
-      {key_feature_chunks.shape(0), key_feature_chunks.shape(1), active_chunks, key_feature_chunks.shape(3),
-       key_feature_chunks.shape(4)},
-      stream);
-  const mx::array active_values = mx::slice(
-      value_chunks, {0, 0, 0, 0, 0},
-      {value_chunks.shape(0), value_chunks.shape(1), active_chunks, value_chunks.shape(3), value_chunks.shape(4)},
-      stream);
+  const mx::array active_key_features = mx::astype(
+      mx::slice(key_feature_chunks, {0, 0, 0, 0, 0},
+                {key_feature_chunks.shape(0), key_feature_chunks.shape(1), active_chunks, key_feature_chunks.shape(3),
+                 key_feature_chunks.shape(4)},
+                stream),
+      mx::float32, stream);
+  const mx::array active_values = mx::astype(
+      mx::slice(value_chunks, {0, 0, 0, 0, 0},
+                {value_chunks.shape(0), value_chunks.shape(1), active_chunks, value_chunks.shape(3),
+                 value_chunks.shape(4)},
+                stream),
+      mx::float32, stream);
   const mx::array chunk_states =
       mx::matmul(mx::swapaxes(active_key_features, -1, -2, stream), active_values, stream);  // (B, H, T-2, d_phi, d)
   const mx::array chunk_norms =
       mx::swapaxes(mx::sum(active_key_features, 3, /*keepdims=*/true, stream), -1, -2, stream);  // (B, H, T-2, d_phi, 1)
   const mx::array prefix_states = mx::cumsum(chunk_states, 2, false, true, std::nullopt, stream);
   const mx::array prefix_norms = mx::cumsum(chunk_norms, 2, false, true, std::nullopt, stream);
-  const mx::array trailing_queries = mx::slice(
-      query_feature_chunks, {0, 0, kChunksBack, 0, 0},
-      {query_feature_chunks.shape(0), query_feature_chunks.shape(1), chunk_count, query_feature_chunks.shape(3),
-       query_feature_chunks.shape(4)},
-      stream);
+  const mx::array trailing_queries = mx::astype(
+      mx::slice(query_feature_chunks, {0, 0, kChunksBack, 0, 0},
+                {query_feature_chunks.shape(0), query_feature_chunks.shape(1), chunk_count,
+                 query_feature_chunks.shape(3), query_feature_chunks.shape(4)},
+                stream),
+      mx::float32, stream);
   const mx::array lead_outputs =
-      mx::zeros({output_shape[0], output_shape[1], kChunksBack, output_shape[3], output_shape[4]},
-                value_chunks.dtype(), stream);
+      mx::zeros({output_shape[0], output_shape[1], kChunksBack, output_shape[3], output_shape[4]}, mx::float32, stream);
   const mx::array lead_norms =
-      mx::zeros({norm_shape[0], norm_shape[1], kChunksBack, norm_shape[3], 1}, query_feature_chunks.dtype(), stream);
+      mx::zeros({norm_shape[0], norm_shape[1], kChunksBack, norm_shape[3], 1}, mx::float32, stream);
   return WindowedAttentionSums{
       mx::concatenate({lead_outputs, mx::matmul(trailing_queries, prefix_states, stream)}, 2, stream),
       mx::concatenate({lead_norms, mx::matmul(trailing_queries, prefix_norms, stream)}, 2, stream)};
@@ -183,7 +192,8 @@ mx::array chunkwise_hybrid_attention(const mx::array& queries, const mx::array& 
       queries, keys, values, layout.window_size, layout.visible_sink_count, window_logit_scale, stream);
   // Short-circuit the linear branch when every query's entire past fits inside window + sinks.
   if (static_cast<std::int64_t>(layout.window_size) + layout.visible_sink_count >= layout.token_count) {
-    return mx::divide(window.numerator, window.denominator, stream);
+    const mx::array combined = mx::divide(window.numerator, window.denominator, stream);
+    return combined.dtype() == values.dtype() ? combined : mx::astype(combined, values.dtype(), stream);
   }
   const LinearMasks masks = make_linear_masks(layout, stream);
   const mx::array value_chunks = cut_into_tiles(values, layout.chunk_length, stream);
@@ -204,7 +214,8 @@ mx::array chunkwise_hybrid_attention(const mx::array& queries, const mx::array& 
       mx::add(mx::add(mx::multiply(gate, window.numerator, stream), pair_numerator, stream), prefix_numerator, stream);
   const mx::array denominator = mx::add(
       mx::add(mx::multiply(gate, window.denominator, stream), pair_denominator, stream), prefix_denominator, stream);
-  return mx::divide(numerator, denominator, stream);
+  const mx::array combined = mx::divide(numerator, denominator, stream);
+  return combined.dtype() == values.dtype() ? combined : mx::astype(combined, values.dtype(), stream);
 }
 
 mx::array hedgehog_attention(const mx::array& queries, const mx::array& keys, const mx::array& values,

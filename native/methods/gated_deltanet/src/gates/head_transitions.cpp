@@ -25,8 +25,10 @@ mx::array heads_first(const mx::array& per_token_heads, mx::StreamOrDevice strea
 }  // namespace
 
 mx::array unit_length_rows(const mx::array& head_vectors, mx::StreamOrDevice stream) {
-  const mx::array squared_length = mx::sum(mx::square(head_vectors, stream), -1, /*keepdims=*/true, stream);
-  return mx::multiply(head_vectors, mx::rsqrt(mx::add(squared_length, mx::array(kUnitLengthEpsilon), stream), stream),
+  const mx::array float_vectors =
+      head_vectors.dtype() == mx::float32 ? head_vectors : mx::astype(head_vectors, mx::float32, stream);
+  const mx::array squared_length = mx::sum(mx::square(float_vectors, stream), -1, /*keepdims=*/true, stream);
+  return mx::multiply(float_vectors, mx::rsqrt(mx::add(squared_length, mx::array(kUnitLengthEpsilon), stream), stream),
                       stream);
 }
 
@@ -34,7 +36,9 @@ TokenGates token_gates(const GatedDeltaParameters& gate_parameters, const mx::ar
                        mx::StreamOrDevice stream) {
   require_gate_input(gate_parameters.decay_gate_weight, normalized_hidden);
   require_gate_input(gate_parameters.write_gate_weight, normalized_hidden);
-  const mx::array decay_drive = mx::add(mx::matmul(normalized_hidden, gate_parameters.decay_gate_weight, stream),
+  const mx::array float_hidden =
+      normalized_hidden.dtype() == mx::float32 ? normalized_hidden : mx::astype(normalized_hidden, mx::float32, stream);
+  const mx::array decay_drive = mx::add(mx::matmul(float_hidden, gate_parameters.decay_gate_weight, stream),
                                         gate_parameters.decay_gate_bias, stream);
   // softplus(z) = logaddexp(z, 0): no overflow for large z, no log(0) for very negative z.
   const mx::array decay_step = mx::logaddexp(decay_drive, mx::array(0.0f), stream);
@@ -43,7 +47,7 @@ TokenGates token_gates(const GatedDeltaParameters& gate_parameters, const mx::ar
   // cumulative logs. It is <= 0 by construction, so no gate value can grow the state.
   const mx::array log_decays =
       mx::negative(mx::multiply(mx::exp(gate_parameters.decay_rate_log, stream), decay_step, stream), stream);
-  const mx::array write_drive = mx::add(mx::matmul(normalized_hidden, gate_parameters.write_gate_weight, stream),
+  const mx::array write_drive = mx::add(mx::matmul(float_hidden, gate_parameters.write_gate_weight, stream),
                                         gate_parameters.write_gate_bias, stream);
   return TokenGates{heads_first(log_decays, stream), heads_first(mx::sigmoid(write_drive, stream), stream)};
 }
@@ -62,16 +66,22 @@ DeltaRuleSequence delta_rule_sequence(const softmax_attention::AttentionHeads& a
     throw std::invalid_argument("gated_delta gates must be (B, H, N) and the readout scale (H)");
   }
   const mx::array head_scale = mx::reshape(readout_scale, {1, queries.shape(1), 1, 1}, stream);
+  const mx::array float_values = attention_heads.values.dtype() == mx::float32
+                                     ? attention_heads.values
+                                     : mx::astype(attention_heads.values, mx::float32, stream);
   return DeltaRuleSequence{mx::multiply(unit_length_rows(queries, stream), head_scale, stream),
-                           unit_length_rows(attention_heads.keys, stream), attention_heads.values,
+                           unit_length_rows(attention_heads.keys, stream), float_values,
                            token_gate_values.log_decays, token_gate_values.write_strengths};
 }
 
 mx::array output_gate_factors(const mx::array& output_gate_weight, const mx::array& normalized_hidden,
                               mx::StreamOrDevice stream) {
   require_gate_input(output_gate_weight, normalized_hidden);
-  return mx::multiply(mx::array(2.0f), mx::sigmoid(mx::matmul(normalized_hidden, output_gate_weight, stream), stream),
-                      stream);
+  const mx::Dtype target_dtype = normalized_hidden.dtype();
+  const mx::array cast_weight =
+      output_gate_weight.dtype() == target_dtype ? output_gate_weight : mx::astype(output_gate_weight, target_dtype, stream);
+  return mx::multiply(mx::array(2.0f, target_dtype),
+                      mx::sigmoid(mx::matmul(normalized_hidden, cast_weight, stream), stream), stream);
 }
 
 }  // namespace mixbench::gated_deltanet

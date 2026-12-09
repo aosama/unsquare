@@ -107,7 +107,8 @@ std::vector<double> loss_by_position(const mx::array& logits, const mx::array& t
   const int vocabulary_size = logits.shape(2);
   const mx::array predicting_logits = mx::slice(logits, {0, 0, 0}, {1, position_count, vocabulary_size}, stream);
   const mx::array next_tokens = mx::slice(token_ids, {0, 1}, {1, position_count + 1}, stream);
-  mx::array losses = mx::contiguous(mx::fast::cross_entropy(predicting_logits, next_tokens, stream), false, stream);
+  mx::array losses = mx::contiguous(
+      mx::astype(mx::fast::cross_entropy(predicting_logits, next_tokens, stream), mx::float32, stream), false, stream);
   mx::eval(losses);
   return std::vector<double>(losses.data<float>(), losses.data<float>() + losses.size());
 }
@@ -116,8 +117,9 @@ double largest_change(const mx::array& first_logits, const mx::array& second_log
                       mx::StreamOrDevice stream) {
   const int vocabulary_size = first_logits.shape(2);
   const mx::Shape window_end{1, position_count, vocabulary_size};
-  const mx::array difference = mx::subtract(mx::slice(first_logits, {0, 0, 0}, window_end, stream),
-                                            mx::slice(second_logits, {0, 0, 0}, window_end, stream), stream);
+  const mx::array difference = mx::subtract(
+      mx::astype(mx::slice(first_logits, {0, 0, 0}, window_end, stream), mx::float32, stream),
+      mx::astype(mx::slice(second_logits, {0, 0, 0}, window_end, stream), mx::float32, stream), stream);
   mx::array largest = mx::max(mx::abs(difference, stream), stream);
   mx::eval(largest);
   return static_cast<double>(largest.item<float>());
@@ -143,8 +145,10 @@ struct ProbeProgress {
 };
 
 mx::array forward(const Gpt2ModelSpec& spec, const NamedParameters& parameters, const mx::array& token_ids,
-                  mx::StreamOrDevice stream) {
-  return gpt2_logits(spec, parameters, token_ids, Gpt2ForwardOptions{}, stream);
+                  mx::Dtype compute_dtype, mx::StreamOrDevice stream) {
+  Gpt2ForwardOptions options;
+  options.compute_dtype = compute_dtype;
+  return gpt2_logits(spec, parameters, token_ids, options, stream);
 }
 
 double prefix_logit_change(const Gpt2ModelSpec& spec, const NamedParameters& parameters,
@@ -153,7 +157,8 @@ double prefix_logit_change(const Gpt2ModelSpec& spec, const NamedParameters& par
   double largest_prefix_change = 0.0;
   for (const int prefix_length : settings.prefix_lengths) {
     const std::vector<int32_t> prefix_ids(token_ids.begin(), token_ids.begin() + prefix_length);
-    const mx::array prefix_logits = forward(spec, parameters, device_token_ids(prefix_ids, prefix_length, stream), stream);
+    const mx::array prefix_logits =
+        forward(spec, parameters, device_token_ids(prefix_ids, prefix_length, stream), settings.compute_dtype, stream);
     largest_prefix_change =
         max_preserving_non_finite(largest_prefix_change, largest_change(prefix_logits, full_logits, prefix_length, stream));
     progress.tick("test E prefix " + std::to_string(prefix_length));
@@ -169,27 +174,27 @@ BlockLosses measure_block(const Gpt2ModelSpec& spec, const NamedParameters& para
   const int split = settings.split_position;
   BlockLosses block;
   const mx::array original_ids = device_token_ids(token_ids, block_length, stream);
-  const mx::array original_logits = forward(spec, parameters, original_ids, stream);
+  const mx::array original_logits = forward(spec, parameters, original_ids, settings.compute_dtype, stream);
   block.original_by_position = loss_by_position(original_logits, original_ids, split, stream);
   progress.tick("tests A-C original");
 
   const mx::array shuffled_ids = device_token_ids(with_shuffled_tail(token_ids, tail_order, split), block_length, stream);
-  block.shuffled_by_position =
-      loss_by_position(forward(spec, parameters, shuffled_ids, stream), shuffled_ids, split, stream);
+  block.shuffled_by_position = loss_by_position(
+      forward(spec, parameters, shuffled_ids, settings.compute_dtype, stream), shuffled_ids, split, stream);
   progress.tick("test C shuffled tail");
 
   const mx::array random_tail_ids = device_token_ids(
       with_random_tail(token_ids, split, spec.architecture.vocabulary_size, tail_generator), block_length, stream);
-  block.future_logit_change =
-      largest_change(forward(spec, parameters, random_tail_ids, stream), original_logits, split, stream);
+  block.future_logit_change = largest_change(
+      forward(spec, parameters, random_tail_ids, settings.compute_dtype, stream), original_logits, split, stream);
   progress.tick("test D random tail");
 
   for (const int extra_split : settings.extra_split_positions) {
     const mx::array extra_tail_ids = device_token_ids(
         with_random_tail(token_ids, extra_split, spec.architecture.vocabulary_size, tail_generator), block_length,
         stream);
-    const double extra_delta =
-        largest_change(forward(spec, parameters, extra_tail_ids, stream), original_logits, extra_split, stream);
+    const double extra_delta = largest_change(
+        forward(spec, parameters, extra_tail_ids, settings.compute_dtype, stream), original_logits, extra_split, stream);
     block.future_logit_change = max_preserving_non_finite(block.future_logit_change, extra_delta);
     progress.tick("test D random tail split " + std::to_string(extra_split));
   }
@@ -333,6 +338,7 @@ LeakageReport run_leakage_probe(const ExperimentConfig& experiment, std::ostream
   LeakageProbeSettings settings;
   settings.split_position = leakage.split_position;
   settings.prefix_lengths = leakage.prefix_lengths;
+  settings.compute_dtype = compute_dtype_of(experiment);
   const LeakageReport report =
       probe_leakage(model.spec, model.parameters, probed_blocks, settings, output, device);
   // Without a checkpoint the model is GPT-2's pretrained weights warm-started into the

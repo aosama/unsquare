@@ -26,7 +26,7 @@ constexpr std::array<std::string_view, 13> kTopLevelKeys = {
     "compute", "gpt2",        "data",     "methods", "training",     "eval",      "leakage",
     "scaling", "gpu_profile", "tokenize", "probes",  "distillation", "generation"};
 
-constexpr std::array<std::string_view, 2> kComputeKeys = {"device", "matmul_precision"};
+constexpr std::array<std::string_view, 3> kComputeKeys = {"device", "matmul_precision", "dtype"};
 constexpr std::array<std::string_view, 2> kGpt2Keys = {"head_count", "weights_path"};
 constexpr std::array<std::string_view, 1> kDataKeys = {"tokens_path"};
 constexpr std::array<std::string_view, 22> kTrainingKeys = {
@@ -151,6 +151,20 @@ MatmulPrecision read_matmul_precision(const YAML::Node& compute_section) {
     return MatmulPrecision::TensorFloat32;
   }
   throw std::invalid_argument("compute matmul_precision must be 'float32' or 'tf32', got '" + precision_name + "'");
+}
+
+ComputeDtype read_compute_dtype(const YAML::Node& compute_section) {
+  if (!compute_section["dtype"]) {
+    return ComputeDtype::Float32;
+  }
+  const std::string dtype_name = read_text(compute_section, "compute", "dtype");
+  if (dtype_name == "float32") {
+    return ComputeDtype::Float32;
+  }
+  if (dtype_name == "bfloat16") {
+    return ComputeDtype::Bfloat16;
+  }
+  throw std::invalid_argument("compute dtype must be 'float32' or 'bfloat16', got '" + dtype_name + "'");
 }
 
 YAML::Node parse_document(const std::string& yaml_text) {
@@ -569,6 +583,7 @@ ExperimentConfig parse_experiment_document(const YAML::Node& document) {
     reject_unknown_keys(compute_section, "compute", kComputeKeys);
     experiment.compute.device = read_device(compute_section);
     experiment.compute.matmul_precision = read_matmul_precision(compute_section);
+    experiment.compute.dtype = read_compute_dtype(compute_section);
   }
   if (document["gpt2"]) {
     const YAML::Node gpt2_section = require_mapping(document, "gpt2");
@@ -652,6 +667,10 @@ mlx::core::Device device_of(const ExperimentConfig& experiment) {
     return mlx::core::Device::gpu;
   }
   return mlx::core::Device::cpu;
+}
+
+mlx::core::Dtype compute_dtype_of(const ExperimentConfig& experiment) {
+  return experiment.compute.dtype == ComputeDtype::Bfloat16 ? mlx::core::bfloat16 : mlx::core::float32;
 }
 
 void apply_compute_config(const ExperimentConfig& experiment) {

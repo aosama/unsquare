@@ -45,14 +45,16 @@ std::string settings_for_length(const std::string& settings_template, int sequen
 // MLX's high-water mark over the timed runs. Throws std::invalid_argument for
 // non-positive sizes or run counts.
 ScalingMeasurement measure_scaling_case(const ScalingCaseConfig& scaling_case, const ScalingBenchmarkConfig& benchmark,
-                                        int sequence_length, mlx::core::StreamOrDevice stream = {});
+                                        int sequence_length, mlx::core::StreamOrDevice stream = {},
+                                        mlx::core::Dtype compute_dtype = mlx::core::float32);
 
 // Every case at every length, in order, with progress, elapsed and ETA at least
 // every five seconds. A length above a case's max_sequence_length is recorded
 // as skipped, and a failure (an allocation MLX refuses) as failed, so one case
 // cannot end the sweep.
 std::vector<ScalingMeasurement> run_scaling_sweep(const ScalingBenchmarkConfig& benchmark, std::ostream& output,
-                                                  mlx::core::StreamOrDevice stream = {});
+                                                  mlx::core::StreamOrDevice stream = {},
+                                                  mlx::core::Dtype compute_dtype = mlx::core::float32);
 
 // The app entry point: applies the compute section, runs the sweep, writes the
 // CSV and Markdown reports into the configured directory and prints the summary.
