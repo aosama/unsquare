@@ -94,6 +94,9 @@ std::uint32_t VocabularyJsonScanner::read_hex_quad() {
 // JSON spells code points above U+FFFF as a UTF-16 surrogate pair of \u escapes.
 std::uint32_t VocabularyJsonScanner::read_escaped_code_point() {
   const std::uint32_t first_unit = read_hex_quad();
+  if (first_unit >= 0xDC00 && first_unit <= 0xDFFF) {
+    fail("unpaired trailing surrogate");
+  }
   if (first_unit < 0xD800 || first_unit > 0xDBFF) {
     return first_unit;
   }
@@ -109,6 +112,9 @@ std::uint32_t VocabularyJsonScanner::read_escaped_code_point() {
 }
 
 void VocabularyJsonScanner::append_escape(std::string& decoded_symbol) {
+  if (at_end()) {
+    fail("unterminated escape");
+  }
   const char escape_letter = peek();
   ++read_offset_;
   switch (escape_letter) {

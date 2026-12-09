@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "mixbench/checkpoint.hpp"
 #include "mixbench/host_reduction.hpp"
 #include "mixbench/model_assembly.hpp"
 #include "mixbench/progress_reporter.hpp"
@@ -18,19 +17,6 @@ namespace mixbench {
 
 namespace {
 
-const mx::array& blocks_for_split(const TokenBlocks& blocks, const std::string& split_name) {
-  if (split_name == "train") {
-    return blocks.train;
-  }
-  if (split_name == "validation") {
-    return blocks.validation;
-  }
-  if (split_name == "test") {
-    return blocks.test;
-  }
-  throw std::invalid_argument("unknown split '" + split_name + "'");
-}
-
 double next_token_negative_log_likelihood(const Gpt2ModelSpec& spec, const NamedParameters& parameters,
                                           const mx::array& token_ids, mx::StreamOrDevice stream) {
   const mx::array logits = gpt2_logits(spec, parameters, token_ids, Gpt2ForwardOptions{}, stream);
@@ -40,18 +26,6 @@ double next_token_negative_log_likelihood(const Gpt2ModelSpec& spec, const Named
       logits, {0, 0, 0}, {batch_size, sequence_length - 1, spec.architecture.vocabulary_size}, stream);
   const mx::array next_tokens = mx::slice(token_ids, {0, 1}, {batch_size, sequence_length}, stream);
   return host_sum(mx::fast::cross_entropy(next_logits, next_tokens, stream), stream);
-}
-
-ImportedGpt2 load_evaluation_model(const ExperimentConfig& experiment, const EvaluationConfig& evaluation,
-                                   const TokenMixer& mixer, mx::StreamOrDevice stream) {
-  if (evaluation.checkpoint_path.empty()) {
-    return load_gpt2_with_mixer(experiment, mixer, stream);
-  }
-  TrainingCheckpoint checkpoint = load_training_checkpoint(evaluation.checkpoint_path);
-  ImportedGpt2 loaded;
-  loaded.parameters = std::move(checkpoint.parameters);
-  loaded.architecture = read_gpt2_architecture(loaded.parameters, require_gpt2_source(experiment).head_count);
-  return loaded;
 }
 
 }  // namespace
@@ -98,11 +72,10 @@ PerplexityMeasurement run_evaluation(const ExperimentConfig& experiment, std::os
   const mx::Device device = device_of(experiment);
   const EvaluationConfig& evaluation = require_evaluation(experiment);
   const TokenBlocks blocks = load_token_blocks(require_token_data(experiment).tokens_path);
-  const std::shared_ptr<const TokenMixer> mixer = mixer_for_experiment(experiment, evaluation.mixer_name);
-  const ImportedGpt2 imported = load_evaluation_model(experiment, evaluation, *mixer, device);
-  const Gpt2ModelSpec spec{imported.architecture, mixer};
+  const LoadedModel model =
+      load_model(experiment, mixer_for_experiment(experiment, evaluation.mixer_name), evaluation.checkpoint_path, device);
   const PerplexityMeasurement measurement = measure_perplexity(
-      spec, imported.parameters, blocks_for_split(blocks, evaluation.split), evaluation.micro_batch, output, device);
+      model.spec, model.parameters, select_token_split(blocks, evaluation.split), evaluation.micro_batch, output, device);
   std::ostringstream summary_line;
   summary_line << evaluation.split << " mean nll " << measurement.mean_negative_log_likelihood << " perplexity "
                << measurement.perplexity << " tokens " << measurement.predicted_token_count;

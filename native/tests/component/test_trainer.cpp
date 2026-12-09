@@ -27,6 +27,7 @@ struct TinyTrainingRecipe {
   int max_epochs = 2;
   int train_block_count = kTrainBlockCount;
   double wall_clock_budget_seconds = 600.0;
+  double residual_dropout = 0.0;
   bool resume = false;
 };
 
@@ -58,7 +59,8 @@ std::string tiny_training_yaml(const std::filesystem::path& run_directory, const
             << "  wall_clock_budget_seconds: " << recipe.wall_clock_budget_seconds << "\n"
             << "  save_every_steps: 1\n  log_every_steps: 1\n  seed: 3\n"
             << "  checkpoint_directory: " << (run_directory / "checkpoints").string() << "\n"
-            << "  run_name: tiny\n  embedding_dropout: 0.0\n  residual_dropout: 0.0\n  attention_dropout: 0.0\n";
+            << "  run_name: tiny\n  embedding_dropout: 0.0\n  residual_dropout: " << recipe.residual_dropout
+            << "\n  attention_dropout: 0.0\n";
   return yaml_text.str();
 }
 
@@ -157,4 +159,27 @@ TEST(Trainer, should_reject_a_config_without_a_training_section) {
   std::ostringstream output;
   const mixbench::ExperimentConfig no_training = mixbench::parse_experiment_config("compute:\n  device: cpu\n");
   EXPECT_THROW(mixbench::run_training(no_training, output), std::invalid_argument);
+}
+
+TEST(Trainer, should_match_an_uninterrupted_run_when_resuming_with_dropout) {
+  const support::ScopedTempDirectory uninterrupted_dir("mixbench_trainer_dropout_full");
+  write_tiny_inputs(uninterrupted_dir.path(), kTrainBlockCount);
+  TinyTrainingRecipe full_recipe;
+  full_recipe.residual_dropout = 0.2;
+  std::ostringstream full_output;
+  const mixbench::TrainingReport full_report = train_tiny(uninterrupted_dir.path(), full_recipe, full_output);
+
+  const support::ScopedTempDirectory resumed_dir("mixbench_trainer_dropout_resumed");
+  write_tiny_inputs(resumed_dir.path(), kTrainBlockCount);
+  TinyTrainingRecipe leg1 = full_recipe;
+  leg1.max_epochs = 1;
+  std::ostringstream leg1_output;
+  ASSERT_EQ(train_tiny(resumed_dir.path(), leg1, leg1_output).completed_steps, kStepsPerEpoch);
+  TinyTrainingRecipe leg2 = full_recipe;
+  leg2.resume = true;
+  std::ostringstream leg2_output;
+  const mixbench::TrainingReport resumed_report = train_tiny(resumed_dir.path(), leg2, leg2_output);
+
+  EXPECT_EQ(resumed_report.completed_steps, full_report.completed_steps);
+  EXPECT_DOUBLE_EQ(resumed_report.best_validation_loss, full_report.best_validation_loss);
 }

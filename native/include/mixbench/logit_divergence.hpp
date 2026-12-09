@@ -16,10 +16,17 @@ namespace mixbench {
 // Logits are (..., vocabulary) with identical shapes. Throws
 // std::invalid_argument for a shape mismatch, a rank-0 input or an empty vocabulary.
 
-// Per position: sum_v p_t(v) (log p_t(v) - log p_s(v)), shape (...).
+// Per position: sum_v p_t(v) (log p_t(v) - log p_s(v)), shape (...), with
+// the exact-zero-at-equality student gradient carrier for training.
 mlx::core::array teacher_student_kl_per_position(const mlx::core::array& teacher_logits,
                                                  const mlx::core::array& student_logits,
                                                  mlx::core::StreamOrDevice stream = {});
+
+// Same value as teacher_student_kl_per_position without the backward-only
+// gradient carrier tensors, for validation and probes.
+mlx::core::array teacher_student_kl_per_position_inference(const mlx::core::array& teacher_logits,
+                                                           const mlx::core::array& student_logits,
+                                                           mlx::core::StreamOrDevice stream = {});
 
 // The per-position divergence averaged over every leading position, a scalar.
 mlx::core::array mean_teacher_student_kl(const mlx::core::array& teacher_logits, const mlx::core::array& student_logits,

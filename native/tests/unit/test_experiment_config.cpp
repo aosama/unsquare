@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -8,6 +9,7 @@
 
 #include "mixbench/command_line.hpp"
 #include "mixbench/experiment_config.hpp"
+#include "scoped_temp_path.hpp"
 
 namespace {
 
@@ -400,4 +402,75 @@ TEST(CommandLine, should_require_exactly_one_config_path) {
   char path[] = "does-not-exist-mixbench.yaml";
   char* arguments[] = {program, flag, path};
   EXPECT_THROW(mixbench::load_experiment_from_command(3, arguments, usage), std::runtime_error);
+}
+
+TEST(ExperimentConfig, should_merge_extends_inheritance_and_apply_cli_set_overrides) {
+  const mixbench::testing::ScopedTempDirectory dir("mixbench_config_extends");
+  const std::filesystem::path base_path = dir.path() / "base.yaml";
+  const std::filesystem::path child_path = dir.path() / "child.yaml";
+  {
+    std::ofstream out(base_path);
+    out << "compute:\n  device: cpu\n  matmul_precision: float32\n"
+        << "methods:\n  sliding_window:\n    window_size: 64\n    sink_tokens: 0\n";
+  }
+  {
+    std::ofstream out(child_path);
+    out << "extends: base.yaml\n"
+        << "methods:\n  sliding_window:\n    sink_tokens: 4\n";
+  }
+  const mixbench::ExperimentConfig merged = mixbench::load_experiment_config(child_path);
+  EXPECT_EQ(merged.compute.device, mixbench::ComputeDeviceKind::Cpu);
+  EXPECT_NE(merged.method_sections.at("sliding_window").find("window_size: 64"), std::string::npos);
+  EXPECT_NE(merged.method_sections.at("sliding_window").find("sink_tokens: 4"), std::string::npos);
+
+  std::ostringstream usage;
+  char program[] = "mixbench_eval";
+  char flag_cfg[] = "--config";
+  std::string path_str = child_path.string();
+  char flag_set[] = "--set";
+  char override_dev[] = "compute.device=gpu";
+  char override_prec[] = "compute.matmul_precision=tf32";
+  char* args[] = {program, flag_cfg, path_str.data(), flag_set, override_dev, flag_set, override_prec};
+  const auto overridden = mixbench::load_experiment_from_command(7, args, usage);
+  ASSERT_TRUE(overridden.has_value());
+  EXPECT_EQ(overridden->compute.device, mixbench::ComputeDeviceKind::Gpu);
+  EXPECT_EQ(overridden->compute.matmul_precision, mixbench::MatmulPrecision::TensorFloat32);
+
+  char bad_override[] = "compute.bogus_key=1";
+  char* bad_args[] = {program, flag_cfg, path_str.data(), flag_set, bad_override};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, bad_args, usage), std::invalid_argument);
+
+  char missing_eq[] = "compute.device";
+  char* no_eq_args[] = {program, flag_cfg, path_str.data(), flag_set, missing_eq};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, no_eq_args, usage), std::invalid_argument);
+
+  char empty_seg[] = "compute..device=gpu";
+  char* empty_seg_args[] = {program, flag_cfg, path_str.data(), flag_set, empty_seg};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, empty_seg_args, usage), std::invalid_argument);
+
+  char scalar_traverse[] = "compute.device.sub=1";
+  char* scalar_args[] = {program, flag_cfg, path_str.data(), flag_set, scalar_traverse};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, scalar_args, usage), std::invalid_argument);
+
+  char blank_val[] = "compute.device=   ";
+  char* blank_args[] = {program, flag_cfg, path_str.data(), flag_set, blank_val};
+  EXPECT_THROW(mixbench::load_experiment_from_command(5, blank_args, usage), std::invalid_argument);
+
+  char* trailing_set_args[] = {program, flag_cfg, path_str.data(), flag_set};
+  EXPECT_FALSE(mixbench::load_experiment_from_command(4, trailing_set_args, usage).has_value());
+}
+
+TEST(ExperimentConfig, should_reject_cyclic_extends_inheritance) {
+  const mixbench::testing::ScopedTempDirectory dir("mixbench_config_cycle");
+  const std::filesystem::path first = dir.path() / "a.yaml";
+  const std::filesystem::path second = dir.path() / "b.yaml";
+  {
+    std::ofstream out(first);
+    out << "extends: b.yaml\n";
+  }
+  {
+    std::ofstream out(second);
+    out << "extends: a.yaml\n";
+  }
+  EXPECT_THROW(mixbench::load_experiment_config(first), std::invalid_argument);
 }

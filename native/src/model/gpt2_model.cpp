@@ -44,7 +44,7 @@ mx::array embed_tokens(const Gpt2Architecture& architecture, const NamedParamete
   const mx::array& position_embedding = require_parameter(
       parameters, "position_embedding.weight", {architecture.context_length, architecture.d_model});
   const int sequence_length = token_ids.shape(1);
-  const mx::array position_ids = mx::reshape(mx::arange(sequence_length, stream), {1, sequence_length});
+  const mx::array position_ids = mx::reshape(mx::arange(sequence_length, stream), {1, sequence_length}, stream);
   const mx::array token_vectors = mx::take(token_embedding, token_ids, 0, stream);
   const mx::array position_vectors = mx::take(position_embedding, position_ids, 0, stream);
   const mx::array hidden_states = mx::add(token_vectors, position_vectors, stream);
@@ -76,9 +76,20 @@ mx::array run_block(const Gpt2ModelSpec& spec, const NamedParameters& parameters
       require_parameter(parameters, block_parameter_name(layer_index, "ln_1.bias"), {d_model}), stream);
   // The mixer applies its own output dropout, if any: GPT-2 drops the attention
   // residual, while the SPECTRE transplant (like the Python one) does not.
-  const mx::array mixed = spec.mixer->mix(parameters, layer_index, spec.architecture, first_normalized, options, stream);
+  std::optional<MixerOutputs> tapped_mixed;
+  if (taps != nullptr) {
+    tapped_mixed =
+        spec.mixer->mix_with_pre_projection(parameters, layer_index, spec.architecture, first_normalized, options, stream);
+  }
+  const mx::array mixed =
+      tapped_mixed.has_value()
+          ? tapped_mixed->output
+          : spec.mixer->mix(parameters, layer_index, spec.architecture, first_normalized, options, stream);
   if (taps != nullptr) {
     taps->mixer_inputs.push_back(first_normalized);
+    if (tapped_mixed.has_value()) {
+      taps->mixer_pre_projection_outputs.push_back(tapped_mixed->pre_projection);
+    }
     taps->mixer_outputs.push_back(mixed);
   }
   const mx::array after_mixer = mx::add(hidden_states, mixed, stream);
@@ -98,8 +109,9 @@ void validate_mixer(const Gpt2ModelSpec& spec, const Gpt2ForwardOptions& options
   }
 }
 
-mx::array forward_logits(const Gpt2ModelSpec& spec, const NamedParameters& parameters, const mx::array& token_ids,
-                         const Gpt2ForwardOptions& options, Gpt2MixerTaps* taps, mx::StreamOrDevice stream) {
+mx::array forward_hidden_states(const Gpt2ModelSpec& spec, const NamedParameters& parameters,
+                                const mx::array& token_ids, const Gpt2ForwardOptions& options, Gpt2MixerTaps* taps,
+                                mx::StreamOrDevice stream) {
   validate_token_ids(token_ids, spec.architecture);
   validate_mixer(spec, options);
   mx::array hidden_states = embed_tokens(spec.architecture, parameters, token_ids, options, stream);
@@ -107,13 +119,22 @@ mx::array forward_logits(const Gpt2ModelSpec& spec, const NamedParameters& param
     hidden_states = run_block(spec, parameters, layer_index, hidden_states, options, taps, stream);
   }
   const int d_model = spec.architecture.d_model;
-  hidden_states = layer_norm(
-      hidden_states, require_parameter(parameters, "final_layer_norm.weight", {d_model}),
-      require_parameter(parameters, "final_layer_norm.bias", {d_model}), stream);
+  return layer_norm(hidden_states, require_parameter(parameters, "final_layer_norm.weight", {d_model}),
+                    require_parameter(parameters, "final_layer_norm.bias", {d_model}), stream);
+}
+
+mx::array project_lm_head(const Gpt2Architecture& architecture, const NamedParameters& parameters,
+                          const mx::array& normalized_hidden, mx::StreamOrDevice stream) {
   const mx::array& token_embedding =
-      require_parameter(parameters, "token_embedding.weight", {spec.architecture.vocabulary_size, d_model});
+      require_parameter(parameters, "token_embedding.weight", {architecture.vocabulary_size, architecture.d_model});
   // The language-model head is tied to the token embedding and has no bias.
-  return mx::matmul(hidden_states, mx::transpose(token_embedding, stream), stream);
+  return mx::matmul(normalized_hidden, mx::transpose(token_embedding, stream), stream);
+}
+
+mx::array forward_logits(const Gpt2ModelSpec& spec, const NamedParameters& parameters, const mx::array& token_ids,
+                         const Gpt2ForwardOptions& options, Gpt2MixerTaps* taps, mx::StreamOrDevice stream) {
+  const mx::array hidden_states = forward_hidden_states(spec, parameters, token_ids, options, taps, stream);
+  return project_lm_head(spec.architecture, parameters, hidden_states, stream);
 }
 
 }  // namespace
@@ -121,6 +142,16 @@ mx::array forward_logits(const Gpt2ModelSpec& spec, const NamedParameters& param
 mx::array gpt2_logits(const Gpt2ModelSpec& spec, const NamedParameters& parameters, const mx::array& token_ids,
                       const Gpt2ForwardOptions& options, mx::StreamOrDevice stream) {
   return forward_logits(spec, parameters, token_ids, options, nullptr, stream);
+}
+
+mx::array gpt2_last_position_logits(const Gpt2ModelSpec& spec, const NamedParameters& parameters,
+                                    const mx::array& token_ids, const Gpt2ForwardOptions& options,
+                                    mx::StreamOrDevice stream) {
+  const mx::array hidden_states = forward_hidden_states(spec, parameters, token_ids, options, nullptr, stream);
+  const int sequence_length = hidden_states.shape(1);
+  const mx::array final_hidden = mx::slice(hidden_states, {0, sequence_length - 1, 0},
+                                           {hidden_states.shape(0), sequence_length, spec.architecture.d_model}, stream);
+  return project_lm_head(spec.architecture, parameters, final_hidden, stream);
 }
 
 Gpt2TappedForward gpt2_logits_with_mixer_taps(const Gpt2ModelSpec& spec, const NamedParameters& parameters,
@@ -145,6 +176,91 @@ mx::array language_model_mean_nll(const Gpt2ModelSpec& spec, const NamedParamete
       mx::slice(logits, {0, 0, 0}, {batch_size, sequence_length - 1, vocabulary_size}, stream);
   const mx::array next_tokens = mx::slice(token_ids, {0, 1}, {batch_size, sequence_length}, stream);
   return mx::mean(mx::fast::cross_entropy(next_logits, next_tokens, stream), stream);
+}
+
+Gpt2DecodeSession::Gpt2DecodeSession(Gpt2ModelSpec spec, NamedParameters parameters,
+                                     std::vector<std::unique_ptr<MixerDecodeState>> layer_states, int batch_size,
+                                     mx::StreamOrDevice stream)
+    : spec_(std::move(spec)),
+      parameters_(std::move(parameters)),
+      layer_states_(std::move(layer_states)),
+      batch_size_(batch_size),
+      stream_(stream) {}
+
+std::unique_ptr<Gpt2DecodeSession> Gpt2DecodeSession::create(const Gpt2ModelSpec& spec,
+                                                             const NamedParameters& parameters, int batch_size,
+                                                             mx::StreamOrDevice stream) {
+  if (!spec.mixer || batch_size < 1) {
+    return nullptr;
+  }
+  std::vector<std::unique_ptr<MixerDecodeState>> layer_states;
+  layer_states.reserve(static_cast<std::size_t>(spec.architecture.layer_count));
+  for (int layer_index = 0; layer_index < spec.architecture.layer_count; ++layer_index) {
+    std::unique_ptr<MixerDecodeState> state =
+        spec.mixer->create_decode_state(parameters, layer_index, spec.architecture, batch_size, stream);
+    if (!state) {
+      return nullptr;
+    }
+    layer_states.push_back(std::move(state));
+  }
+  return std::unique_ptr<Gpt2DecodeSession>(
+      new Gpt2DecodeSession(spec, parameters, std::move(layer_states), batch_size, stream));
+}
+
+mx::array Gpt2DecodeSession::step_logits(const mx::array& token_ids) {
+  if (token_ids.ndim() != 2 || token_ids.dtype() != mx::int32 || token_ids.shape(0) != batch_size_ ||
+      token_ids.shape(1) != 1) {
+    throw std::invalid_argument("Gpt2DecodeSession::step_logits expects (batch, 1) int32 token ids");
+  }
+  if (tokens_seen_ >= spec_.architecture.context_length) {
+    throw std::invalid_argument("decode session reached the model's context length of " +
+                                std::to_string(spec_.architecture.context_length));
+  }
+  const int d_model = spec_.architecture.d_model;
+  const mx::array& token_embedding =
+      require_parameter(parameters_, "token_embedding.weight", {spec_.architecture.vocabulary_size, d_model});
+  const mx::array& position_embedding =
+      require_parameter(parameters_, "position_embedding.weight", {spec_.architecture.context_length, d_model});
+  const mx::array token_vector = mx::squeeze(mx::take(token_embedding, token_ids, 0, stream_), 1, stream_);
+  const mx::array position_vector =
+      mx::take(position_embedding, mx::array({tokens_seen_}, {1}, mx::int32), 0, stream_);
+  mx::array hidden_token = mx::add(token_vector, position_vector, stream_);  // (B, d_model)
+  const Gpt2ForwardOptions eval_options;
+  for (int layer_index = 0; layer_index < spec_.architecture.layer_count; ++layer_index) {
+    const mx::array first_normalized = layer_norm(
+        hidden_token, require_parameter(parameters_, block_parameter_name(layer_index, "ln_1.weight"), {d_model}),
+        require_parameter(parameters_, block_parameter_name(layer_index, "ln_1.bias"), {d_model}), stream_);
+    const mx::array mixed = layer_states_[static_cast<std::size_t>(layer_index)]->step(first_normalized);
+    const mx::array after_mixer = mx::add(hidden_token, mixed, stream_);
+    const mx::array second_normalized = layer_norm(
+        after_mixer, require_parameter(parameters_, block_parameter_name(layer_index, "ln_2.weight"), {d_model}),
+        require_parameter(parameters_, block_parameter_name(layer_index, "ln_2.bias"), {d_model}), stream_);
+    hidden_token = mx::add(
+        after_mixer, project_mlp(spec_.architecture, parameters_, layer_index, second_normalized, eval_options, stream_),
+        stream_);
+  }
+  const mx::array final_hidden =
+      layer_norm(hidden_token, require_parameter(parameters_, "final_layer_norm.weight", {d_model}),
+                 require_parameter(parameters_, "final_layer_norm.bias", {d_model}), stream_);
+  const mx::array logits = project_lm_head(spec_.architecture, parameters_, final_hidden, stream_);
+  // Single GPU sync barrier per token across all layers' recurrent/KV states and output logits.
+  std::vector<mx::array> to_evaluate;
+  to_evaluate.push_back(logits);
+  for (const std::unique_ptr<MixerDecodeState>& state : layer_states_) {
+    const std::vector<mx::array> tensors = state->state_tensors();
+    to_evaluate.insert(to_evaluate.end(), tensors.begin(), tensors.end());
+  }
+  mx::eval(to_evaluate);
+  ++tokens_seen_;
+  return logits;
+}
+
+std::size_t Gpt2DecodeSession::total_state_bytes() const {
+  std::size_t total_bytes = 0;
+  for (const std::unique_ptr<MixerDecodeState>& state : layer_states_) {
+    total_bytes += state->state_bytes();
+  }
+  return total_bytes;
 }
 
 }  // namespace mixbench

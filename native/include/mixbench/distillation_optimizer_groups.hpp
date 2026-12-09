@@ -6,6 +6,7 @@
 #include "mixbench/distillation_config.hpp"
 #include "mixbench/grouped_adamw.hpp"
 #include "mixbench/named_parameters.hpp"
+#include "mixbench/parameter_roles.hpp"
 
 namespace mixbench {
 
@@ -16,11 +17,23 @@ struct StageOptimizerStep {
   std::vector<double> group_learning_rates;    // this step's rate per group
 };
 
-// The group's rate is the stage schedule (linear warmup, then cosine from peak
-// to floor over the stage) at stage_step_index, 0-based. The Adam step index
-// restarts at 1 with each stage, because each stage starts fresh moments. The
-// decay is the group's override or the stage's weight_decay. Throws what
-// assign_parameter_groups throws for a selector that matches nothing.
+// Pre-resolved parameter-to-group assignments for one stage so the runner
+// matches glob selectors once per stage instead of on every optimizer step.
+struct CompiledStageOptimizerGroups {
+  std::string stage_name;
+  std::vector<std::string> group_names;
+  std::vector<GroupedParameterName> assignments;
+  std::vector<float> weight_decays;
+};
+
+CompiledStageOptimizerGroups compile_stage_optimizer_groups(const NamedParameters& student,
+                                                            const DistillationStageConfig& stage);
+
+StageOptimizerStep stage_optimizer_step(const CompiledStageOptimizerGroups& compiled,
+                                        const DistillationStageConfig& stage, int stage_step_index,
+                                        int stage_step_count);
+
+// Convenience form that compiles groups and builds one step directly.
 StageOptimizerStep stage_optimizer_step(const NamedParameters& student, const DistillationStageConfig& stage,
                                         int stage_step_index, int stage_step_count);
 

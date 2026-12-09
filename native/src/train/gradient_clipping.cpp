@@ -9,8 +9,8 @@ namespace mx = mlx::core;
 namespace mixbench {
 
 void clip_gradients_by_global_norm(std::vector<mx::array>& gradients, float max_norm, mx::StreamOrDevice stream) {
-  if (!(max_norm > 0.0f)) {
-    throw std::invalid_argument("gradient clip norm must be positive, got " + std::to_string(max_norm));
+  if (!std::isfinite(max_norm) || !(max_norm > 0.0f)) {
+    throw std::invalid_argument("gradient clip norm must be finite and positive, got " + std::to_string(max_norm));
   }
   if (gradients.empty()) {
     throw std::invalid_argument("gradient clip was given no gradients");

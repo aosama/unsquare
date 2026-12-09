@@ -68,6 +68,19 @@ TokenBlocks load_token_blocks(const std::filesystem::path& token_file) {
   return TokenBlocks{block_length, train, validation, test};
 }
 
+const mx::array& select_token_split(const TokenBlocks& blocks, std::string_view split_name) {
+  if (split_name == "train") {
+    return blocks.train;
+  }
+  if (split_name == "validation") {
+    return blocks.validation;
+  }
+  if (split_name == "test") {
+    return blocks.test;
+  }
+  throw std::invalid_argument("unknown split '" + std::string(split_name) + "'");
+}
+
 std::vector<int> seeded_block_order(int block_count, std::uint32_t seed) {
   if (block_count < 0) {
     throw std::invalid_argument("block_count must be >= 0, got " + std::to_string(block_count));

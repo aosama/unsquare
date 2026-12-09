@@ -1,12 +1,9 @@
 #pragma once
 
-// Typed YAML field readers for the config loaders added with Issue #26 (the
-// distillation section and learning-rate groups). Internal to src/config:
-// yaml-cpp is a private dependency of mixbench_core, so no public header may
-// mention YAML::Node. Every reader names the section and key in its error.
-// experiment_config.cpp keeps its own older copies of these helpers; moving it
-// onto this file is a mechanical follow-up left out to avoid colliding with
-// parallel edits to that file.
+// Typed YAML field readers shared across every config section loader.
+// Internal to src/config: yaml-cpp is a private dependency of mixbench_core,
+// so no public header may mention YAML::Node. Every reader names the section
+// and key in its error.
 
 #include <optional>
 #include <string>
@@ -36,6 +33,9 @@ double read_optional_double(const YAML::Node& section, const std::string& sectio
 std::string read_optional_text(const YAML::Node& section, const std::string& section_name, const char* key_name,
                                const std::string& fallback);
 
+// An integer >= 0; the optional form returns the fallback when the key is absent.
+int read_optional_non_negative_int(const YAML::Node& section, const std::string& section_name, const char* key_name,
+                                   int fallback);
 // An integer >= 1; the optional form returns the fallback when the key is absent.
 int read_positive_int(const YAML::Node& section, const std::string& section_name, const char* key_name);
 int read_optional_positive_int(const YAML::Node& section, const std::string& section_name, const char* key_name,

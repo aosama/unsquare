@@ -72,6 +72,16 @@ TEST(Gpt2Detokenizer, should_reject_a_vocabulary_symbol_outside_the_byte_alphabe
   EXPECT_THROW(mixbench::Gpt2Detokenizer{vocabulary.token_id_by_symbol}, std::invalid_argument);
 }
 
+TEST(Gpt2Detokenizer, should_reject_negative_or_duplicate_token_ids_in_vocabulary) {
+  mixbench::testing::TestVocabulary negative_vocab = mixbench::testing::make_test_vocabulary({});
+  negative_vocab.token_id_by_symbol.emplace("ab", -1);
+  EXPECT_THROW(mixbench::Gpt2Detokenizer{negative_vocab.token_id_by_symbol}, std::invalid_argument);
+
+  mixbench::testing::TestVocabulary duplicate_vocab = mixbench::testing::make_test_vocabulary({});
+  duplicate_vocab.token_id_by_symbol.emplace("ab", 0);
+  EXPECT_THROW(mixbench::Gpt2Detokenizer{duplicate_vocab.token_id_by_symbol}, std::invalid_argument);
+}
+
 TEST(Gpt2Detokenizer, should_join_a_character_split_across_two_tokens) {
   // Without merges, "é" (two UTF-8 bytes) is two byte tokens: alone, the first is half a character.
   const mixbench::testing::TestVocabulary vocabulary = mixbench::testing::make_test_vocabulary({});

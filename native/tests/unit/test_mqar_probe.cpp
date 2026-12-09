@@ -67,6 +67,10 @@ TEST(MqarSequences, should_start_with_the_start_token_then_distinct_key_value_pa
       EXPECT_TRUE(value_of_key.emplace(key, row[2 + 2 * pair_index]).second) << "keys must be distinct";
       EXPECT_LT(key, kBosTokenId);
     }
+    for (int pair_index = 0; pair_index < kPairs; ++pair_index) {
+      const int bound_value = row[2 + 2 * pair_index];
+      EXPECT_EQ(value_of_key.count(bound_value), 0U) << "bound values should stay disjoint from keys";
+    }
     std::set<int> queried_keys;
     for (int query_index = 0; query_index < kMaxQueries; ++query_index) {
       const int key_position = mixbench::mqar_query_key_position(kPairs, query_index);

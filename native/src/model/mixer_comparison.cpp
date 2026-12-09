@@ -53,6 +53,10 @@ mx::array mixer_output_at(const Gpt2ModelSpec& spec, const NamedParameters& para
   if (point == MixerComparisonPoint::AfterOutputProjection) {
     return spec.mixer->mix(parameters, layer_index, spec.architecture, mixer_input, evaluation_options, stream);
   }
+  if (const std::optional<MixerOutputs> tapped = spec.mixer->mix_with_pre_projection(
+          parameters, layer_index, spec.architecture, mixer_input, evaluation_options, stream)) {
+    return tapped->pre_projection;
+  }
   const NamedParameters identity_projection =
       with_identity_output_projection(parameters, layer_index, spec.architecture.d_model, stream);
   return spec.mixer->mix(identity_projection, layer_index, spec.architecture, mixer_input, evaluation_options, stream);

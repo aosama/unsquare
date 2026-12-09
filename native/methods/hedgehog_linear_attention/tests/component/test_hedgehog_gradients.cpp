@@ -14,6 +14,8 @@
 
 #include "mixbench/hedgehog_linear_attention/hedgehog_mixer.hpp"
 #include "mixbench/gpt2_architecture.hpp"
+#include "mixbench/matmul_precision.hpp"
+#include "mixbench/sliding_window_sinks.hpp"
 #include "mlx_test_support.hpp"
 #include "tiny_gpt2.hpp"
 
@@ -196,6 +198,52 @@ TEST_P(HedgehogGradients, should_give_the_window_gate_a_gradient_of_exactly_zero
   const std::vector<float> long_gradient =
       support::to_host_floats(gradients_of(long_set, GetParam(), kSinkTokenCount)[gate_index]);
   EXPECT_GT(largest_magnitude(long_gradient), 1e-6f);
+}
+
+TEST(HedgehogFlashMetalParity, should_match_cpu_forward_and_backward_at_gpt2_head_width_64) {
+  if (!mx::metal::is_available()) {
+    GTEST_SKIP() << "no Metal GPU available";
+  }
+  mixbench::apply_matmul_precision(mixbench::MatmulPrecision::Float32);
+  constexpr int kBatch = 1;
+  constexpr int kHeads = 2;
+  constexpr int kTokens = 128;
+  constexpr int kWidth = 64;
+  constexpr int kWin = 32;
+  constexpr float kScale = 0.125f;
+  const std::vector<float> q_host = support::random_float_values(kBatch * kHeads * kTokens * kWidth, 701);
+  const std::vector<float> k_host = support::random_float_values(kBatch * kHeads * kTokens * kWidth, 702);
+  const std::vector<float> v_host = support::random_float_values(kBatch * kHeads * kTokens * kWidth, 703);
+  const std::vector<float> cot_num_host = support::random_float_values(kBatch * kHeads * kTokens * kWidth, 704);
+  const std::vector<float> cot_den_host = support::random_float_values(kBatch * kHeads * kTokens, 705);
+
+  for (const int sink_count : {0, 4}) {
+    SCOPED_TRACE("sink_count=" + std::to_string(sink_count));
+    auto run_on = [&](const mx::Device& device) {
+      const mx::array q = support::to_device_array(q_host, {kBatch, kHeads, kTokens, kWidth}, device);
+      const mx::array k = support::to_device_array(k_host, {kBatch, kHeads, kTokens, kWidth}, device);
+      const mx::array v = support::to_device_array(v_host, {kBatch, kHeads, kTokens, kWidth}, device);
+      const mx::array cot_num = support::to_device_array(cot_num_host, {kBatch, kHeads, kTokens, kWidth}, device);
+      const mx::array cot_den = support::to_device_array(cot_den_host, {kBatch, kHeads, kTokens, 1}, device);
+      auto loss_fn = [&](const std::vector<mx::array>& args) -> std::vector<mx::array> {
+        const mixbench::WindowedAttentionSums sums =
+            mixbench::window_shifted_sums(args[0], args[1], args[2], kWin, sink_count, kScale, device);
+        return {mx::add(mx::sum(mx::multiply(sums.numerator, cot_num, device), false, device),
+                        mx::sum(mx::multiply(sums.denominator, cot_den, device), false, device), device)};
+      };
+      const auto [vals, grads] = mx::value_and_grad(loss_fn, {0, 1, 2})({q, k, v});
+      return std::pair<float, std::vector<std::vector<float>>>{
+          support::to_host_floats(vals[0])[0],
+          {support::to_host_floats(grads[0]), support::to_host_floats(grads[1]), support::to_host_floats(grads[2])}};
+    };
+    const auto [cpu_loss, cpu_grads] = run_on(mx::Device::cpu);
+    const auto [gpu_loss, gpu_grads] = run_on(mx::Device::gpu);
+    EXPECT_NEAR(gpu_loss, cpu_loss, 1e-3 * std::max(1.0f, std::abs(cpu_loss)));
+    for (std::size_t idx = 0; idx < cpu_grads.size(); ++idx) {
+      EXPECT_TRUE(support::is_close(gpu_grads[idx], support::widen_to_double(cpu_grads[idx]), 1e-3, 1e-3))
+          << "grad " << idx;
+    }
+  }
 }
 
 TEST_P(HedgehogGradients, should_give_the_window_gate_a_gradient_of_exactly_zero_when_the_sequence_fits_the_window) {

@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "mixbench/causal_fft.hpp"
 #include "mixbench/fft_length.hpp"
 
 namespace mx = mlx::core;
@@ -138,14 +139,15 @@ mx::array chunked_causal_convolution(const mx::array& values, const mx::array& k
   const int feature_width = values.shape(2);
 
   const mx::array windows = gather_chunk_windows(values, geometry, stream);  // (S, K, M, d)
-  // Explicit n = fft_length: the length cannot be inferred from the bin count (trap 7).
+  // Use channel-paired real FFTs with feature channels (or a single padded channel for
+  // kernels) on axis -2 so Metal's packed RFFT/IRFFT never couples adjacent chunks (2m, 2m+1).
   const mx::array window_spectra =
-      mx::fft::rfft(windows, geometry.fft_length, 2, mx::fft::FFTNorm::Backward, stream);  // (S, K, F, d)
-  const mx::array kernel_spectra = mx::expand_dims(
-      mx::fft::rfft(kernels, geometry.fft_length, 2, mx::fft::FFTNorm::Backward, stream), 3, stream);  // (S, K, F, 1)
-  const mx::array convolved_windows = mx::fft::irfft(mx::multiply(window_spectra, kernel_spectra, stream),
-                                             geometry.fft_length, 2, mx::fft::FFTNorm::Backward,
-                                             stream);  // (S, K, L, d)
+      channel_paired_rfft(mx::swapaxes(windows, 2, 3, stream), geometry.fft_length, stream);  // (S, K, d, F)
+  const mx::array kernel_spectra =
+      channel_paired_rfft(mx::expand_dims(kernels, 2, stream), geometry.fft_length, stream);  // (S, K, 1, F)
+  const mx::array convolved_windows = mx::swapaxes(
+      channel_paired_irfft(mx::multiply(window_spectra, kernel_spectra, stream), geometry.fft_length, stream),
+      2, 3, stream);  // (S, K, L, d)
 
   const mx::array flattened_rows = mx::reshape(
       convolved_windows, {batch_size, geometry.chunk_count * geometry.fft_length, feature_width}, stream);

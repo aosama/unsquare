@@ -44,4 +44,9 @@ void save_training_checkpoint(const std::filesystem::path& checkpoint_path, cons
 // when metadata or a moment pair is missing or inconsistent.
 TrainingCheckpoint load_training_checkpoint(const std::filesystem::path& checkpoint_path);
 
+// Loads only the model parameter tensors from a checkpoint, discarding Adam
+// moment tensors (optim.first.* / optim.second.*) for inference, evaluation,
+// probes, leakage checks, and teacher loading.
+NamedParameters load_checkpoint_parameters(const std::filesystem::path& checkpoint_path);
+
 }  // namespace mixbench

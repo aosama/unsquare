@@ -5,6 +5,7 @@
 #include <string>
 
 #include "mixbench/affine.hpp"
+#include "mixbench/causal_fft.hpp"
 #include "mixbench/spectre/causal_convolution.hpp"
 #include "mixbench/spectre/causal_query_pool.hpp"
 #include "mixbench/spectre/chunk_layout.hpp"
@@ -166,9 +167,11 @@ mx::array spectre_layer_forward(const SpectreLayerConfig& layer_config, const Sp
 
   const mx::array pooled_queries = per_head_pooled_queries(queries, layout, head_count, stream);  // (H, B*K, d)
   const mx::array spectral_gates = compute_spectral_gate(parameters.gate, pooled_queries, stream);  // (H, B*K, F)
-  // Explicit n = n_fft: the bin count alone cannot tell an even length from an odd one (trap 7).
-  const mx::array head_kernels =
-      mx::fft::irfft(spectral_gates, layer_config.n_fft, -1, mx::fft::FFTNorm::Backward, stream);  // (H, B*K, N)
+  // Put heads on the channel axis (-2) with (B*K) leading so Metal's packed real IRFFT
+  // only pairs heads within the same (batch, chunk) and never couples chunk 2m with 2m+1.
+  const mx::array chunk_head_kernels = channel_paired_irfft(
+      mx::swapaxes(spectral_gates, 0, 1, stream), layer_config.n_fft, stream);  // (B*K, H, N)
+  const mx::array head_kernels = mx::swapaxes(chunk_head_kernels, 0, 1, stream);  // (H, B*K, N)
   const mx::array kernels = mx::reshape(
       head_kernels, {head_count * batch_size, layout.chunk_count(), layer_config.n_fft}, stream);  // (H*B, K, N)
 

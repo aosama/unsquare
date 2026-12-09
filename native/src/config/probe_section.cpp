@@ -159,7 +159,7 @@ void read_subject(const YAML::Node& section, ProbeSuiteConfig& suite) {
   suite.mixer_name = read_text(section, "probes", "mixer");
   suite.checkpoint_path = read_text(section, "probes", "checkpoint_path");
   suite.output_directory = read_text(section, "probes", "output_directory");
-  suite.seed = read_optional_positive_int(section, "probes", "seed", 1);
+  suite.seed = read_optional_non_negative_int(section, "probes", "seed", 1);
   suite.context_length = read_optional_positive_int(section, "probes", "context_length", kDefaultProbeContextLength);
   if (suite.mixer_name.empty() || suite.output_directory.empty()) {
     throw std::invalid_argument("probes mixer and output_directory must be non-empty");

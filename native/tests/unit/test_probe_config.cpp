@@ -71,6 +71,7 @@ TEST(ProbeConfig, should_default_the_seed_and_accept_a_single_probe) {
   EXPECT_EQ(suite.seed, 1);
   EXPECT_FALSE(suite.induction);
   EXPECT_TRUE(suite.mqar);
+  EXPECT_EQ(parse_probes(kHeader + "seed: 0\n" + kMqar).seed, 0);
 }
 
 TEST(ProbeConfig, should_reject_a_suite_that_asks_for_no_probe) {

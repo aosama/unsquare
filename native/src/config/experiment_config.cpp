@@ -1,8 +1,10 @@
 #include "mixbench/experiment_config.hpp"
 
 #include <array>
-#include <map>
+#include <cmath>
 #include <fstream>
+#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -66,27 +68,10 @@ constexpr std::array<std::string_view, 6> kGpuProfileKeys = {"mixer",      "sequ
                                                              "head_count", "output_directory", "report_title"};
 
 template <std::size_t key_count>
-bool is_known_key(const std::string& key_name, const std::array<std::string_view, key_count>& known_keys) {
-  for (const std::string_view known_key : known_keys) {
-    if (key_name == known_key) {
-      return true;
-    }
-  }
-  return false;
-}
-
-template <std::size_t key_count>
 void reject_unknown_keys(const YAML::Node& section, const std::string& section_name,
                          const std::array<std::string_view, key_count>& known_keys) {
-  for (const auto& key_and_node : section) {
-    if (!key_and_node.first.IsScalar()) {
-      throw std::invalid_argument("keys in the " + section_name + " section must be plain names");
-    }
-    const std::string key_name = key_and_node.first.Scalar();
-    if (!is_known_key(key_name, known_keys)) {
-      throw std::invalid_argument("unknown key '" + key_name + "' in " + section_name + " section");
-    }
-  }
+  yaml_fields::reject_unknown_keys(section, section_name,
+                                   std::vector<std::string_view>(known_keys.begin(), known_keys.end()));
 }
 
 YAML::Node require_mapping(const YAML::Node& document, const char* section_name) {
@@ -97,55 +82,16 @@ YAML::Node require_mapping(const YAML::Node& document, const char* section_name)
   return section;
 }
 
-YAML::Node require_key(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = section[key_name];
-  if (!key_node) {
-    throw std::invalid_argument(std::string("missing required key '") + key_name + "' in " + section_name);
-  }
-  return key_node;
-}
-
 std::string scalar_text(const YAML::Node& key_node) {
   return key_node.IsScalar() ? key_node.Scalar() : "a list or map";
 }
 
-int read_int(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = require_key(section, section_name, key_name);
-  try {
-    return key_node.as<int>();
-  } catch (const YAML::Exception&) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be an integer, got '" +
-                                scalar_text(key_node) + "'");
-  }
-}
-
-double read_double(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = require_key(section, section_name, key_name);
-  try {
-    return key_node.as<double>();
-  } catch (const YAML::Exception&) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be a number, got '" +
-                                scalar_text(key_node) + "'");
-  }
-}
-
-bool read_bool(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = require_key(section, section_name, key_name);
-  try {
-    return key_node.as<bool>();
-  } catch (const YAML::Exception&) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be true or false, got '" +
-                                scalar_text(key_node) + "'");
-  }
-}
-
-std::string read_text(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node key_node = require_key(section, section_name, key_name);
-  if (!key_node.IsScalar()) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be text");
-  }
-  return key_node.Scalar();
-}
+using yaml_fields::read_bool;
+using yaml_fields::read_double;
+using yaml_fields::read_int;
+using yaml_fields::read_positive_int_list;
+using yaml_fields::read_text;
+using yaml_fields::require_key;
 
 void require_positive(int number, const char* key_name) {
   if (number <= 0) {
@@ -300,23 +246,6 @@ EvaluationConfig read_evaluation(const YAML::Node& section) {
   require_positive(evaluation.micro_batch, "micro_batch");
   require_known_split(evaluation.split, "eval");
   return evaluation;
-}
-
-std::vector<int> read_positive_int_list(const YAML::Node& section, const char* section_name, const char* key_name) {
-  const YAML::Node list_node = require_key(section, section_name, key_name);
-  if (!list_node.IsSequence() || list_node.size() == 0) {
-    throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must be a non-empty list");
-  }
-  std::vector<int> numbers;
-  for (const YAML::Node& entry : list_node) {
-    try {
-      numbers.push_back(entry.as<int>());
-    } catch (const YAML::Exception&) {
-      throw std::invalid_argument(std::string(section_name) + " key '" + key_name + "' must list integers");
-    }
-    require_positive(numbers.back(), key_name);
-  }
-  return numbers;
 }
 
 LeakageProbeConfig read_leakage(const YAML::Node& section) {
@@ -489,10 +418,115 @@ const section_type& require_section(const std::optional<section_type>& section, 
   return *section;
 }
 
-}  // namespace
+YAML::Node load_raw_yaml_file(const std::filesystem::path& config_path) {
+  std::ifstream config_stream(config_path);
+  if (!std::filesystem::is_regular_file(config_path) || !config_stream) {
+    throw std::runtime_error("cannot read config file: " + config_path.string());
+  }
+  std::ostringstream config_text;
+  config_text << config_stream.rdbuf();
+  try {
+    const YAML::Node document = YAML::Load(config_text.str());
+    if (!document || !document.IsMap()) {
+      throw std::invalid_argument("experiment config must be a YAML mapping: " + config_path.string());
+    }
+    return document;
+  } catch (const YAML::Exception& parse_error) {
+    throw std::invalid_argument("invalid experiment YAML in " + config_path.string() + ": " + parse_error.what());
+  }
+}
 
-ExperimentConfig parse_experiment_config(const std::string& yaml_text) {
-  const YAML::Node document = parse_document(yaml_text);
+YAML::Node deep_merge_yaml(const YAML::Node& base, const YAML::Node& overlay) {
+  if (!base.IsMap() || !overlay.IsMap()) {
+    return YAML::Clone(overlay);
+  }
+  YAML::Node merged = YAML::Clone(base);
+  for (const auto& entry : overlay) {
+    if (!entry.first.IsScalar()) {
+      throw std::invalid_argument("YAML mapping keys must be plain scalar names");
+    }
+    const std::string key = entry.first.Scalar();
+    if (merged[key] && merged[key].IsMap() && entry.second.IsMap()) {
+      merged[key] = deep_merge_yaml(merged[key], entry.second);
+    } else {
+      merged[key] = YAML::Clone(entry.second);
+    }
+  }
+  return merged;
+}
+
+// Resolves optional `extends: <path.yaml>` inheritance (resolved relative to the child file's
+// directory when relative) with cycle detection.
+YAML::Node load_merged_yaml_file(const std::filesystem::path& config_path,
+                                 std::set<std::filesystem::path>& active_paths) {
+  const std::filesystem::path canonical = std::filesystem::weakly_canonical(config_path);
+  if (!active_paths.insert(canonical).second) {
+    throw std::invalid_argument("cyclic config extends detected at " + config_path.string());
+  }
+  YAML::Node document = load_raw_yaml_file(config_path);
+  if (const YAML::Node extends_node = document["extends"]) {
+    if (!extends_node.IsScalar() || extends_node.Scalar().empty()) {
+      throw std::invalid_argument("extends must be a non-empty config file path in " + config_path.string());
+    }
+    const std::filesystem::path parent_path = config_path.parent_path() / extends_node.Scalar();
+    YAML::Node parent_document = load_merged_yaml_file(parent_path, active_paths);
+    document.remove("extends");
+    document = deep_merge_yaml(parent_document, document);
+  }
+  active_paths.erase(canonical);
+  return document;
+}
+
+std::vector<std::string> split_override_key_path(const std::string& key_path) {
+  if (key_path.empty()) {
+    throw std::invalid_argument("--set key path must be non-empty");
+  }
+  std::vector<std::string> segments;
+  std::size_t segment_start = 0;
+  while (true) {
+    const std::size_t dot_position = key_path.find('.', segment_start);
+    const std::string segment = dot_position == std::string::npos
+                                    ? key_path.substr(segment_start)
+                                    : key_path.substr(segment_start, dot_position - segment_start);
+    if (segment.empty()) {
+      throw std::invalid_argument("invalid --set key path '" + key_path + "'");
+    }
+    segments.push_back(segment);
+    if (dot_position == std::string::npos) {
+      break;
+    }
+    segment_start = dot_position + 1;
+  }
+  return segments;
+}
+
+void apply_config_override(YAML::Node& document, const ConfigOverride& override_spec) {
+  const std::vector<std::string> segments = split_override_key_path(override_spec.key_path);
+  YAML::Node parsed_value;
+  try {
+    parsed_value = YAML::Load(override_spec.yaml_value);
+  } catch (const YAML::Exception& parse_error) {
+    throw std::invalid_argument("invalid YAML value in --set '" + override_spec.key_path + "': " + parse_error.what());
+  }
+  if (!parsed_value || parsed_value.IsNull()) {
+    throw std::invalid_argument("--set value for '" + override_spec.key_path + "' must not be null or blank");
+  }
+  YAML::Node current_node = document;
+  for (std::size_t segment_index = 0; segment_index + 1 < segments.size(); ++segment_index) {
+    const std::string& segment = segments[segment_index];
+    if (!current_node[segment] || current_node[segment].IsNull()) {
+      current_node[segment] = YAML::Node(YAML::NodeType::Map);
+    } else if (!current_node[segment].IsMap()) {
+      throw std::invalid_argument("cannot traverse through non-mapping key '" + segment + "' in --set '" +
+                                  override_spec.key_path + "'");
+    }
+    current_node.reset(current_node[segment]);
+  }
+  current_node[segments.back()] = parsed_value;
+}
+
+ExperimentConfig parse_experiment_document(const YAML::Node& document) {
+  reject_unknown_keys(document, "experiment config", kTopLevelKeys);
   ExperimentConfig experiment;
   if (document["compute"]) {
     const YAML::Node compute_section = require_mapping(document, "compute");
@@ -503,14 +537,14 @@ ExperimentConfig parse_experiment_config(const std::string& yaml_text) {
   if (document["gpt2"]) {
     const YAML::Node gpt2_section = require_mapping(document, "gpt2");
     reject_unknown_keys(gpt2_section, "gpt2", kGpt2Keys);
-    Gpt2SourceConfig gpt2;
-    gpt2.head_count = read_int(gpt2_section, "gpt2", "head_count");
-    gpt2.weights_path = read_text(gpt2_section, "gpt2", "weights_path");
-    require_positive(gpt2.head_count, "head_count");
-    if (gpt2.weights_path.empty()) {
+    Gpt2SourceConfig gpt2_source;
+    gpt2_source.head_count = read_int(gpt2_section, "gpt2", "head_count");
+    gpt2_source.weights_path = read_text(gpt2_section, "gpt2", "weights_path");
+    require_positive(gpt2_source.head_count, "head_count");
+    if (gpt2_source.weights_path.empty()) {
       throw std::invalid_argument("gpt2 weights_path must be non-empty");
     }
-    experiment.gpt2 = gpt2;
+    experiment.gpt2 = gpt2_source;
   }
   if (document["data"]) {
     const YAML::Node data_section = require_mapping(document, "data");
@@ -557,14 +591,24 @@ ExperimentConfig parse_experiment_config(const std::string& yaml_text) {
   return experiment;
 }
 
+}  // namespace
+
+ExperimentConfig parse_experiment_config(const std::string& yaml_text) {
+  return parse_experiment_document(parse_document(yaml_text));
+}
+
 ExperimentConfig load_experiment_config(const std::filesystem::path& config_path) {
-  std::ifstream config_stream(config_path);
-  if (!std::filesystem::is_regular_file(config_path) || !config_stream) {
-    throw std::runtime_error("cannot read config file: " + config_path.string());
+  return load_experiment_config(config_path, {});
+}
+
+ExperimentConfig load_experiment_config(const std::filesystem::path& config_path,
+                                        const std::vector<ConfigOverride>& overrides) {
+  std::set<std::filesystem::path> active_paths;
+  YAML::Node document = load_merged_yaml_file(config_path, active_paths);
+  for (const ConfigOverride& override_spec : overrides) {
+    apply_config_override(document, override_spec);
   }
-  std::ostringstream config_text;
-  config_text << config_stream.rdbuf();
-  return parse_experiment_config(config_text.str());
+  return parse_experiment_document(document);
 }
 
 mlx::core::Device device_of(const ExperimentConfig& experiment) {

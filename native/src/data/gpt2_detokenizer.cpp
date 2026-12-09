@@ -101,13 +101,22 @@ Utf8CharacterScan scan_utf8_character(std::string_view raw_bytes, std::size_t of
 
 Gpt2Detokenizer::Gpt2Detokenizer(const Gpt2TokenIdBySymbol& token_id_by_symbol) {
   const ByteBySymbol symbol_bytes = byte_by_symbol();
-  std::int32_t largest_token_id = -1;
+  std::int64_t largest_token_id = -1;
   for (const auto& [symbol, token_id] : token_id_by_symbol) {
-    largest_token_id = std::max(largest_token_id, token_id);
+    if (token_id < 0) {
+      throw std::invalid_argument("GPT-2 vocabulary token id must be non-negative, got " + std::to_string(token_id));
+    }
+    largest_token_id = std::max<std::int64_t>(largest_token_id, token_id);
   }
-  bytes_by_token_id_.resize(static_cast<std::size_t>(largest_token_id + 1));
+  if (largest_token_id >= 0) {
+    bytes_by_token_id_.resize(static_cast<std::size_t>(largest_token_id + 1));
+  }
   for (const auto& [symbol, token_id] : token_id_by_symbol) {
-    bytes_by_token_id_[static_cast<std::size_t>(token_id)] = symbol_to_bytes(symbol, symbol_bytes);
+    const std::size_t slot_index = static_cast<std::size_t>(token_id);
+    if (bytes_by_token_id_[slot_index].has_value()) {
+      throw std::invalid_argument("GPT-2 vocabulary defines duplicate token id " + std::to_string(token_id));
+    }
+    bytes_by_token_id_[slot_index] = symbol_to_bytes(symbol, symbol_bytes);
   }
 }
 

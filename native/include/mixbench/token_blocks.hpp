@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string_view>
 #include <vector>
 
 #include <mlx/mlx.h>
@@ -23,6 +24,9 @@ struct TokenBlocks {
 // std::invalid_argument when a split is missing, the dtype is not int32,
 // the ranks differ, or the block lengths differ.
 TokenBlocks load_token_blocks(const std::filesystem::path& token_file);
+
+// Returns the split named "train", "validation", or "test"; throws std::invalid_argument otherwise.
+const mlx::core::array& select_token_split(const TokenBlocks& blocks, std::string_view split_name);
 
 // Fisher-Yates permutation of 0 .. block_count-1. The seed alone decides the
 // order, so a resumed epoch replays the same blocks. This is not PyTorch's

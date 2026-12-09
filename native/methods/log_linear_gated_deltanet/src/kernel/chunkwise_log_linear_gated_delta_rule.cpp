@@ -50,14 +50,6 @@ mx::array gate_tiles(const mx::array& per_token_gates, int chunk_length, mx::Str
   return mx::squeeze(cut_into_tiles(mx::expand_dims(per_token_gates, -1, stream), chunk_length, stream), -1, stream);
 }
 
-// (B, H, n, C, d) -> (B, H, N, d), dropping the padded tail.
-mx::array untiled(const mx::array& tiles, int token_count, mx::StreamOrDevice stream) {
-  const mx::Shape& tile_shape = tiles.shape();
-  const mx::array flat =
-      mx::reshape(tiles, {tile_shape[0], tile_shape[1], tile_shape[2] * tile_shape[3], tile_shape[4]}, stream);
-  return mx::slice(flat, {0, 0, 0, 0}, {tile_shape[0], tile_shape[1], token_count, tile_shape[4]}, stream);
-}
-
 // D = (Q K^T o Gamma) A diag(beta) per chunk, (B, H, n, C, C). Both factors are lower triangular with
 // exact zeros above the diagonal, so every term of an upper entry has an exact 0 factor and D is
 // exactly 0 there: no later key of the chunk can leak into an earlier query, not even by rounding.
@@ -108,7 +100,7 @@ gated_deltanet::DeltaRuleOutputs chunkwise_log_linear_gated_delta_rule(const Del
   const mx::array output_tiles =
       mx::add(gated_deltanet::intra_chunk_readout(level_weighted_matrix, value_tiles, stream),
               carried.inter_chunk_outputs, stream);
-  return gated_deltanet::DeltaRuleOutputs{untiled(output_tiles, token_count, stream), carried.final_state};
+  return gated_deltanet::DeltaRuleOutputs{untile_sequence(output_tiles, token_count, stream), carried.final_state};
 }
 
 }  // namespace mixbench::log_linear_gated_deltanet

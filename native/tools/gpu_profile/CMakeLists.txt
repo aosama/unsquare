@@ -26,23 +26,24 @@
 # Run:
 #   native/tools/gpu_profile/build/mixbench_gpu_profile --config native/configs/gpu-profile-spectre.yaml
 
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.27)
 project(mixbench_gpu_profile CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Hold the harness to the same bar as mixbench_core.
-add_compile_options(-Wall -Wextra -Wpedantic)
+add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
 # --- MLX: the same prefix mixbench was built against ---
 # find_package(MLX CONFIG) carries the `mlx` target with its include and link
 # setup, so both static libs resolve their MLX symbols from this one import.
 set(MIXBENCH_GPU_PROFILE_MLX_DIR "" CACHE PATH "MLX install prefix (contains include/, lib/, share/cmake/MLX)")
 if(MIXBENCH_GPU_PROFILE_MLX_DIR)
-  find_package(MLX 0.32 CONFIG REQUIRED HINTS "${MIXBENCH_GPU_PROFILE_MLX_DIR}/share/cmake/MLX")
+  find_package(MLX 0.32.5 CONFIG REQUIRED HINTS "${MIXBENCH_GPU_PROFILE_MLX_DIR}/share/cmake/MLX")
 else()
-  find_package(MLX 0.32 CONFIG REQUIRED)
+  find_package(MLX 0.32.5 CONFIG REQUIRED)
 endif()
 
 # --- The MLX performance profiler, built separately ---
@@ -68,9 +69,13 @@ set_target_properties(mlx_perf PROPERTIES IMPORTED_LOCATION "${MIXBENCH_GPU_PROF
 # pointed at that file. The configure example at the top of this file uses the
 # Release ci tree, where the archive keeps the name libyaml-cpp.a.
 set(MIXBENCH_GPU_PROFILE_BUILD_DIR "" CACHE PATH
-  "mixbench build tree that contains libmixbench_core.a and libyaml-cpp.a")
-set(MIXBENCH_GPU_PROFILE_YAML_CPP_LIB "${MIXBENCH_GPU_PROFILE_BUILD_DIR}/_deps/yaml-cpp-build/libyaml-cpp.a"
-  CACHE FILEPATH "path to libyaml-cpp.a")
+  "mixbench build tree that contains libmixbench_core.a and yaml-cpp")
+set(_default_yaml_cpp_lib "${MIXBENCH_GPU_PROFILE_BUILD_DIR}/_deps/yaml-cpp-build/libyaml-cpp.a")
+if(NOT EXISTS "${_default_yaml_cpp_lib}" AND EXISTS "${MIXBENCH_GPU_PROFILE_BUILD_DIR}/_deps/yaml-cpp-build/libyaml-cppd.a")
+  set(_default_yaml_cpp_lib "${MIXBENCH_GPU_PROFILE_BUILD_DIR}/_deps/yaml-cpp-build/libyaml-cppd.a")
+endif()
+set(MIXBENCH_GPU_PROFILE_YAML_CPP_LIB "${_default_yaml_cpp_lib}"
+  CACHE FILEPATH "path to libyaml-cpp.a or libyaml-cppd.a")
 set(MIXBENCH_GPU_PROFILE_YAML_CPP_INCLUDE "${MIXBENCH_GPU_PROFILE_BUILD_DIR}/_deps/yaml-cpp-src/include"
   CACHE PATH "path to yaml-cpp headers")
 if(NOT EXISTS "${MIXBENCH_GPU_PROFILE_YAML_CPP_LIB}")
@@ -97,9 +102,7 @@ target_include_directories(mixbench_gpu_profile PRIVATE
   "${MIXBENCH_GPU_PROFILE_MLX_PERF_SRC}/src"
   "${MIXBENCH_GPU_PROFILE_MLX_PERF_BUILD}/generated/include"
   "${MIXBENCH_GPU_PROFILE_YAML_CPP_INCLUDE}"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../../include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../../methods/softmax_attention/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../../methods/spectre/include")
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
 target_link_libraries(mixbench_gpu_profile PRIVATE
   mixbench_core
   mlx_perf

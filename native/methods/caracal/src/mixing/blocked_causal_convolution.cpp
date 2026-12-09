@@ -82,7 +82,7 @@ mx::array segment_times_blocks(const mx::array& fixed_segment, const mx::array& 
   const int fft_length = 2 * block_width;
   const mx::array blocks =
       mx::reshape(time_window(long_signal, blocks_start, blocks_start + block_count * block_width, stream),
-                  {batch_size, block_count, block_width, channel_count});
+                  {batch_size, block_count, block_width, channel_count}, stream);
   const mx::array block_products = segment_products(fixed_segment, blocks, stream);  // (B, n, 2s, D)
   // Overlap-add with hop s: block i's second half lands on block i + 1's first half.
   const mx::Shape run_shape{batch_size, block_count * block_width, channel_count};

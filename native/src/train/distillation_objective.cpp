@@ -21,12 +21,16 @@ Gpt2ForwardOptions stage_forward_options(const DistillationStageConfig& stage) {
   return options;
 }
 
-// After the projection the tap already holds the target; before it, the
-// teacher's mixer is rerun on its own input with the identity projection.
+// After the projection the tap already holds the target; before it, use the
+// single-pass pre-projection tap when the teacher mixer provides it, falling
+// back to rerunning with an identity projection only when absent.
 std::vector<mx::array> teacher_layer_targets(const DistillationModel& teacher, const DistillationStageConfig& stage,
                                              const Gpt2MixerTaps& taps, mx::StreamOrDevice stream) {
   if (stage.comparison_point == MixerComparisonPoint::AfterOutputProjection) {
     return taps.mixer_outputs;
+  }
+  if (taps.mixer_pre_projection_outputs.size() == taps.mixer_inputs.size()) {
+    return taps.mixer_pre_projection_outputs;
   }
   std::vector<mx::array> layer_targets;
   for (std::size_t layer_index = 0; layer_index < taps.mixer_inputs.size(); ++layer_index) {

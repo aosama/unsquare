@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 #include "mixbench/lr_schedule.hpp"
@@ -46,4 +47,16 @@ TEST(LearningRateSchedule, should_start_the_cosine_at_the_peak_when_there_is_no_
   mixbench::LearningRateSchedule schedule = recipe();
   schedule.warmup_steps = 0;
   EXPECT_DOUBLE_EQ(mixbench::learning_rate_at_step(0, 10, schedule), schedule.peak);
+}
+
+TEST(LearningRateSchedule, should_clamp_at_the_floor_past_total_steps_and_reject_non_finite_bounds) {
+  const mixbench::LearningRateSchedule schedule = recipe();
+  EXPECT_DOUBLE_EQ(mixbench::learning_rate_at_step(200, 200, schedule), schedule.floor);
+  EXPECT_DOUBLE_EQ(mixbench::learning_rate_at_step(350, 200, schedule), schedule.floor);
+  mixbench::LearningRateSchedule nan_floor = schedule;
+  nan_floor.floor = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_THROW(mixbench::learning_rate_at_step(0, 10, nan_floor), std::invalid_argument);
+  mixbench::LearningRateSchedule inf_peak = schedule;
+  inf_peak.peak = std::numeric_limits<double>::infinity();
+  EXPECT_THROW(mixbench::learning_rate_at_step(0, 10, inf_peak), std::invalid_argument);
 }

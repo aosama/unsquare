@@ -17,6 +17,7 @@ constexpr const char* kStageStepKey = "distillation.stage_step";
 constexpr const char* kSeedKey = "distillation.seed";
 constexpr const char* kMicroBatchKey = "distillation.micro_batch";
 constexpr const char* kAccumulationStepsKey = "distillation.accumulation_steps";
+constexpr const char* kStudentMixerKey = "distillation.student_mixer";
 constexpr const char* kLearningRateSignatureKey = "distillation.stage_learning_rates";
 
 const PlannedStage& planned_stage_named(const DistillationPlan& plan, const std::string& stage_name) {
@@ -71,6 +72,7 @@ void require_same_run(const TrainingCheckpoint& checkpoint, const DistillationCo
   require_saved_setting(checkpoint, kMicroBatchKey, std::to_string(distillation.micro_batch), "micro_batch");
   require_saved_setting(checkpoint, kAccumulationStepsKey, std::to_string(distillation.accumulation_steps),
                         "accumulation_steps");
+  require_saved_setting(checkpoint, kStudentMixerKey, distillation.student.mixer_name, "student.mixer");
 }
 
 // Mid-stage, the saved moments continue the stage's optimizer: a missing moment
@@ -103,8 +105,12 @@ std::filesystem::path distillation_stage_path(const DistillationConfig& distilla
 std::string stage_learning_rate_signature(const DistillationStageConfig& stage) {
   std::ostringstream signature;
   // max_digits10 prints every double so that two different rates never print alike.
-  signature << std::setprecision(std::numeric_limits<double>::max_digits10) << "warmup=" << stage.warmup_steps
-            << ";weight_decay=" << stage.weight_decay;
+  signature << std::setprecision(std::numeric_limits<double>::max_digits10)
+            << "objective=" << static_cast<int>(stage.objective)
+            << ";comparison_point=" << static_cast<int>(stage.comparison_point)
+            << ";clip=" << stage.gradient_clip_norm << ";loss_scale=" << stage.loss_scale
+            << ";drop=" << stage.embedding_dropout << "," << stage.residual_dropout << "," << stage.attention_dropout
+            << ";warmup=" << stage.warmup_steps << ";weight_decay=" << stage.weight_decay;
   for (const ScheduledLearningRateGroup& group : stage.learning_rate_groups) {
     signature << ";group=" << group.selection.group_name << "[";
     for (const std::string& selector : group.selection.selectors) {
@@ -135,6 +141,7 @@ void save_distillation_checkpoint(const std::filesystem::path& checkpoint_path, 
       {kSeedKey, std::to_string(distillation.seed)},
       {kMicroBatchKey, std::to_string(distillation.micro_batch)},
       {kAccumulationStepsKey, std::to_string(distillation.accumulation_steps)},
+      {kStudentMixerKey, distillation.student.mixer_name},
       {kLearningRateSignatureKey,
        stage_learning_rate_signature(stage_config_named(distillation, position.stage_name))}};
   save_training_checkpoint(checkpoint_path, checkpoint);

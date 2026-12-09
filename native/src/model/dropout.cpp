@@ -1,5 +1,6 @@
 #include "mixbench/dropout.hpp"
 
+#include <cmath>
 #include <stdexcept>
 #include <string>
 
@@ -9,7 +10,7 @@ namespace mixbench {
 
 mx::array apply_dropout(const mx::array& activations, float drop_probability, bool is_training,
                         mx::StreamOrDevice stream) {
-  if (drop_probability < 0.0f || drop_probability >= 1.0f) {
+  if (!(drop_probability >= 0.0f && drop_probability < 1.0f)) {
     throw std::invalid_argument("dropout probability must be in [0, 1), got " + std::to_string(drop_probability));
   }
   // Eval, and a rate of zero, must be bit-exact with the input. The parity
