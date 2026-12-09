@@ -1,67 +1,72 @@
 # Unsquare
 
-**Unsquare** is research toward taking the square out of attention: converting a pretrained softmax-attention language model into one whose every layer costs O(n log n), or anything else without the n² penalty, while keeping as much of the original model's quality as possible. The end state is a converter: give it a model's weights, get back the same model, unsquared.
+**Unsquare** is a native C++20/[MLX](https://github.com/ml-explore/mlx) toolkit (Apple Silicon Metal + Linux CUDA) for eliminating the $O(N^2)$ attention and KV-cache bottleneck on consumer hardware — converting dense pretrained Transformers into fast long-context models, compressing inference context with zero retraining, shipping native kernels, and auditing every claim under strict causality and recall tests.
 
-The roadmap and its acceptance bar are in [Issue #15](https://github.com/aosama/unsquare/issues/15). In short, a method counts when:
-- every layer is sub-quadratic;
-- it passes the causality probe;
-- its perplexity is within 1.10× of a softmax model fine-tuned the same way.
+The **Unsquare 2.0 Roadmap** is in [Issue #42](https://github.com/aosama/unsquare/issues/42) (superseding [Issue #15](https://github.com/aosama/unsquare/issues/15)) and centers on four unified pillars:
 
-The candidates are, in order:
-1. **Fair controls** (#25), the baseline every method is measured against.
-2. **A distillation protocol** (#26), the converter's training recipe.
-3. **Hedgehog + sliding window** (#27).
-4. **Gated DeltaNet** (#28).
-5. **Log-linear Gated DeltaNet** (#29).
-6. **Caracal** (#4).
+1. **Consumer-Hardware Hybrid Converter:** Convert existing dense fine-tuned checkpoints (starting with GPT-2 validation, then Llama/Qwen/Gemma backbones via #37) into fast **3:1 `Gated DeltaNet + Softmax/Sparse` hybrids** (or intra-layer linear + window variants) on Apple Silicon or a single low-VRAM GPU — using gradient checkpointing, CPU optimizer offload (#39), selective `bfloat16` (#35), and on-policy distillation (`OPAL`-style).
+2. **Zero-Retrain Inference-Time Context Booster (`LoLA` & `PISA`):** Drop-in long-context compression for 4–16 GB laptops and Macs — combining `LoLA` (window + linear state + bounded Sparse Global Cache selected by Self-Recall Error, strictly $O(N)$ compute & $O(1)$ cache memory) and `PISA` ($O(N \log N)$ hierarchical pyramid block-sparse attention).
+3. **Fast Native MLX Kernels:** Custom Metal (`simdgroup_float8x8` Flash Sliding-Window + Sinks, `SingleStateCarrier`, `unit_lower_inverse`) and CUDA MLX kernels for `Gated DeltaNet`, `QSA`, `PISA`, and `LoLA`, verified by decode latency/memory scaling benchmarks (#36).
+4. **Honest Attention Microscope (`mixbench`):** Reproducible verification of any sequence mixer under identical non-cherry-picked tests: strict `float32` causality leakage (`Test D/E`), `L=16..511` induction copying, MQAR recall (`D=16/32/64`), per-position NLL/KL, and exact incremental decode parity.
 
-### Where it started: SPECTRE
+### Evolution: From SPECTRE (1.0) to Unsquare 2.0
 
-The project began as an independent reproduction of **SPECTRE**, "An FFT-Based Efficient Drop-In Replacement to Self-Attention for Long Contexts" ([arXiv:2502.18394](https://arxiv.org/abs/2502.18394)), carried one step beyond the paper. We transplanted the mechanism into a real pretrained language model (GPT-2 small) to measure what it actually costs on real text. Two findings came out of that:
+The project began as an independent reproduction of **SPECTRE**, "An FFT-Based Efficient Drop-In Replacement to Self-Attention for Long Contexts" ([arXiv:2502.18394](https://arxiv.org/abs/2502.18394)), transplanted into GPT-2 small. Two findings came out of that:
 - **The paper's mixing reads the future** (#2).
-- **Every honest causal variant we built trails attention by about 1.5× in perplexity** (#3).
+- **Every honest causal SPECTRE variant trails softmax attention by ~1.5× in perplexity** (#3).
 
-SPECTRE stays on the bench as the first method measured, and its history is kept in `docs/`.
+In **Unsquare 1.0** (Issues #15, #33, #34), we moved to intra-layer `SlidingWindowWithSinks` + linear/recurrent attention (`Hedgehog` and `Gated DeltaNet` with LIGER gate init) on matched 10M-token WikiText-103 distillation. We proved that intra-layer windows + sinks preserve nearly full local intelligence (`94.6%–96.7%` local induction `L=16/64`, `82.2%` MQAR `D=16`, `22.81` PPL = `1.134×` vs matched softmax control `20.11`, zero causal leakage `D=0.000000`), while isolating the exact remaining bottleneck shared across the 2025–2026 literature: pure fixed-state linear layers alone still drop exact long-range copying (`L=256+`). That finding directly shaped **Unsquare 2.0** (#42).
 
-**All research code is C++20 on Apple's [MLX](https://github.com/ml-explore/mlx), under [`native/`](native/README.md).** It is a bench for comparing attention replacements (a GPT-2 small harness, trainer, perplexity evaluation, causality probe and scaling benchmark), with SPECTRE as the first method and softmax attention as the baseline. The PyTorch reference that produced the first results was ported (GPT-2 harness, trainer, probe, and the R5, R10 and R11 layers), matched against its fixtures, and then retired in Issue #5 T6.1; its numbers stay recorded in `docs/` and in the committed parity fixtures under `native/`.
+**All research code is C++20 on Apple's [MLX](https://github.com/ml-explore/mlx), under [`native/`](native/README.md).** The PyTorch reference that produced the earliest SPECTRE numbers was ported, matched against its fixtures, and retired in Issue #5 T6.1; its numbers stay recorded in `docs/` and in the committed parity fixtures under `native/`.
 
 ## Where everything is
 
 ```
 unsquare/
-├── native/            # ALL research code: C++20 + MLX bench, one folder per method  (ours)
-│   ├── src/ include/  #   shared bench: GPT-2, trainer, eval, probes (namespace mixbench)
-│   ├── methods/       #   one folder per token mixer: spectre/, softmax_attention/
-│   ├── apps/          #   mixbench_train, _eval, _leakage, _scaling, _gpu_profile
+├── native/            # ALL research code: C++20 + MLX bench & kernels (Metal + CUDA)
+│   ├── src/ include/  #   shared bench: GPT-2, distillation, eval, probes (namespace mixbench)
+│   ├── methods/       #   one folder per token mixer: softmax_attention/, sliding_window/,
+│   │                  #     hedgehog/, gated_delta/, log_linear_gated_delta/, spectre/
+│   ├── apps/          #   mixbench_train, _distill, _eval, _probes, _leakage, _scaling, _tokenize
 │   ├── configs/       #   one YAML per experiment (the only way to configure a run)
-│   └── tests/         #   unit, component, integration, acceptance, performance
-├── paper/             # the source whitepaper, arXiv:2502.18394v7              (INPUT — not ours)
-├── related-work/      # research context: Caracal / CAT lineage                 (not ours)
+│   └── tests/         #   unit, component, integration, acceptance, performance (1,358+ tests)
+├── paper/             # the original SPECTRE whitepaper, arXiv:2502.18394v7 (INPUT — not ours)
+├── related-work/      # research context: Caracal / CAT lineage               (not ours)
 ├── runs/              # training, probe and benchmark logs (small, tracked evidence)
 ├── checkpoints/       # trained checkpoints (gitignored)
-├── docs/              # plans, validation reports, deviations log (historical records)
-├── AGENTS.md          # project north star
+├── docs/              # plans, validation reports, deviations log, handoff notes
+├── AGENTS.md          # agent & contributor north star
 └── README.md          # this file
 ```
 
-The paper author's own PyTorch implementation ([jacobfa/fft](https://github.com/jacobfa/fft) @ `6aa353e`, SHA-256 recorded in [`docs/audit-vs-official.md`](docs/audit-vs-official.md)) was vendored byte-identical while the Python reference existed; it is no longer in the tree.
+The SPECTRE author's PyTorch implementation ([jacobfa/fft](https://github.com/jacobfa/fft) @ `6aa353e`, SHA-256 recorded in [`docs/audit-vs-official.md`](docs/audit-vs-official.md)) was vendored byte-identical while the Python reference existed; it is no longer in the tree.
 
 ## Running it
 
-Build, test, train, evaluate and probe from `native/`; every executable takes exactly one `--config <file.yaml>`. Requirements (macOS on Apple silicon, CMake, Ninja, MLX ≥ 0.32.5) and every command are in [`native/README.md`](native/README.md). In short:
+Build, test, distill, evaluate, and probe from `native/`; every executable takes `--config <file.yaml>` (plus optional `--set key=value` overrides). Requirements (macOS Apple Silicon or Linux + NVIDIA CUDA, CMake, Ninja, MLX ≥ 0.32.5) and every command are in [`native/README.md`](native/README.md). In short:
 
 ```bash
-cd native && cmake --workflow --preset dev            # configure, build, run the tests (CPU and GPU)
-cd .. && ./native/build/dev/mixbench_train --config native/configs/train-r10.yaml
+cd native && cmake --workflow --preset dev            # configure, build, run tests (CPU and GPU)
+cd .. && ./native/build/dev/mixbench_distill --config native/configs/distill-hedgehog-w64-sink4-poc.yaml
 ./native/build/dev/mixbench_eval --config native/configs/eval-gpt2-baseline.yaml
+./native/build/dev/mixbench_probes --config native/configs/probes-hedgehog-w64-sink4-poc.yaml
 ./native/build/dev/mixbench_leakage --config native/configs/leakage-gpt2-baseline.yaml
 ```
 
-The WikiText-2 token file is produced by the C++ app `mixbench_tokenize` with `native/configs/tokenize-wikitext2.yaml` (Issue #5 T6.2).
+WikiText-2 / WikiText-103 token files are produced by the C++ app `mixbench_tokenize` (`native/configs/tokenize-wikitext2.yaml`, `tokenize-wikitext103.yaml`).
 
-## Headline result
+## Headline results
 
-Replacing GPT-2's attention with SPECTRE and fine-tuning only the transplanted parts on WikiText-2 (measured with the Python reference; the C++ port reproduces the baseline at **30.3261** and the frozen-backbone R5 run at **47.1945**, see [`docs/realmodel-report.md`](docs/realmodel-report.md)):
+### Matched 10M-token WikiText-103 conversion (strict `float32` eval, probes & GPU leakage)
+
+| Model | WikiText-2 test PPL | Ratio vs control | Induction `L=16 / 64` | Induction `L=256` | MQAR `D=16` | GPU Leakage Test D |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pretrained GPT-2 small | `30.33` | `1.508×` | `95.9% / 98.9%` | `99.2%` | `81.5%` | `0.000000` |
+| Matched `softmax` control (10M) | **`20.11`** | `1.000×` | `94.9% / 98.8%` | `98.9%` | `82.0%` | — |
+| Converted `hedgehog` (`w=64, s=4`, 10M) | **`22.81`** | **`1.134×`** | **`94.6% / 96.7%`** | `0.5%` | **`82.2%`** | **`0.000000`** |
+| Converted intra-layer `gated_delta` (`w=64, s=4`, 10M) | `23.55` | `1.171×` | `92.3% / 93.9%` | `0.5%` | `77.7%` | **`0.000000`** |
+
+### Historical SPECTRE baseline (GPT-2 small on WikiText-2)
 
 | Model | Test perplexity | Ratio vs baseline |
 | --- | --- | --- |
@@ -69,9 +74,9 @@ Replacing GPT-2's attention with SPECTRE and fine-tuning only the transplanted p
 | SPECTRE, frozen backbone (8 epochs) | 49.13 | 1.620 |
 | SPECTRE, co-trained backbone (10 epochs) | 47.36 | 1.562 |
 
-**Verdict: the mechanism learns (perplexity 230 → 47 after surgery) and its gates become spectrally selective and input-discriminative exactly as the paper predicts — but it does not recover baseline quality within a laptop-scale fine-tuning budget.** Full details and diagnostics: [`docs/realmodel-report.md`](docs/realmodel-report.md).
+Full tables, per-position NLL/KL breakdowns, and diagnostics: [`docs/realmodel-report.md`](docs/realmodel-report.md).
 
-## The causality finding (our main research result so far)
+## The SPECTRE causality finding (historical baseline)
 
 The paper's own math (R8 experiment: the vendored implementation, trained honestly) **collapses to a next-token copier**: the circular mixing reads one token from the future (position-0 loss 0.0028 vs 6.4–7.2 for honest models), reaching test PPL 1.00 — which explains the paper's headline number. The honest paths:
 
@@ -91,7 +96,8 @@ Causality is measured directly by `mixbench_leakage` (a port of the Python probe
 - [`docs/realmodel-report.md`](docs/realmodel-report.md) — the final validation report with the verdict
 - [`docs/audit-vs-official.md`](docs/audit-vs-official.md) — our transcription vs the author's code, differences recorded
 - [`docs/deviations.md`](docs/deviations.md) — every place reality differed from plan (and from our own experiments), and why
-- [`AGENTS.md`](AGENTS.md) — the project's north star (reduce attention's O(n²) to O(n log n))
+- [`docs/handoff-issue-33.md`](docs/handoff-issue-33.md) — cross-machine Linux/CUDA setup and historical Issue #33 handoff notes
+- [`AGENTS.md`](AGENTS.md) — the project's north star and agent guardrails (Unsquare 2.0, Issue #42)
 
 ## Development hooks
 
