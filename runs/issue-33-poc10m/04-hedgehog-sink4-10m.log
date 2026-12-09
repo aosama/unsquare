@@ -1,0 +1,1365 @@
+distillation plan: 3 enabled stages, 306 steps, 32768 tokens per step
+stage A (layer_output_matching) steps 122, 32768 tokens per step, starting at step 0
+[heartbeat] distill 0.0% stage A step 1/122 micro 1/32 elapsed 0s ETA unknown
+[heartbeat] distill 0.0% stage A step 1/122 micro 26/32 elapsed 5s ETA unknown
+[heartbeat] distill 0.3% stage A step 2/122 micro 22/32 elapsed 10s ETA 50m50s
+[heartbeat] distill 0.7% stage A step 3/122 micro 17/32 elapsed 15s ETA 38m00s
+[heartbeat] distill 1.0% stage A step 4/122 micro 13/32 elapsed 20s ETA 33m40s
+[heartbeat] distill 1.3% stage A step 5/122 micro 8/32 elapsed 25s ETA 31m27s
+[heartbeat] distill 1.6% stage A step 6/122 micro 1/32 elapsed 30s ETA 30m06s
+[heartbeat] distill 1.6% stage A step 6/122 micro 28/32 elapsed 35s ETA 35m07s
+[heartbeat] distill 2.0% stage A step 7/122 micro 23/32 elapsed 40s ETA 33m20s
+[heartbeat] distill 2.3% stage A step 8/122 micro 18/32 elapsed 45s ETA 32m02s
+[heartbeat] distill 2.6% stage A step 9/122 micro 13/32 elapsed 50s ETA 31m02s
+[heartbeat] distill 2.9% stage A step 10/122 micro 7/32 elapsed 55s ETA 30m15s
+stage A step 10/122 global 10/306 loss 8.9921e+00 tok/s 5478 lr feature_maps=5.00e-03 window_gates=5.00e-03 relmse 5.51e-01 4.63e-01 4.89e-01 5.00e-01 6.86e-01 1.07e+00 9.50e-01 1.03e+00 9.04e-01 1.02e+00 7.88e-01 5.42e-01
+[heartbeat] distill 3.3% stage A step 11/122 micro 1/32 elapsed 60s ETA 29m36s
+[heartbeat] distill 3.3% stage A step 11/122 micro 28/32 elapsed 65s ETA 32m04s
+[heartbeat] distill 3.6% stage A step 12/122 micro 22/32 elapsed 70s ETA 31m17s
+[heartbeat] distill 3.9% stage A step 13/122 micro 15/32 elapsed 75s ETA 30m37s
+[heartbeat] distill 4.2% stage A step 14/122 micro 10/32 elapsed 80s ETA 30m03s
+[heartbeat] distill 4.6% stage A step 15/122 micro 4/32 elapsed 85s ETA 29m32s
+[heartbeat] distill 4.6% stage A step 15/122 micro 32/32 elapsed 90s ETA 31m17s
+[heartbeat] distill 4.9% stage A step 16/122 micro 25/32 elapsed 95s ETA 30m43s
+[heartbeat] distill 5.2% stage A step 17/122 micro 18/32 elapsed 100s ETA 30m12s
+[heartbeat] distill 5.6% stage A step 18/122 micro 11/32 elapsed 105s ETA 29m45s
+[heartbeat] distill 5.9% stage A step 19/122 micro 5/32 elapsed 110s ETA 29m20s
+[heartbeat] distill 5.9% stage A step 19/122 micro 30/32 elapsed 115s ETA 30m40s
+[heartbeat] distill 6.2% stage A step 20/122 micro 22/32 elapsed 120s ETA 30m12s
+stage A step 20/122 global 20/306 loss 4.4695e+00 tok/s 5269 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 3.99e-01 2.17e-01 1.21e-01 1.12e-01 2.05e-01 4.84e-01 4.91e-01 5.29e-01 4.89e-01 6.31e-01 4.76e-01 3.13e-01
+[heartbeat] distill 6.5% stage A step 21/122 micro 16/32 elapsed 125s ETA 29m47s
+[heartbeat] distill 6.9% stage A step 22/122 micro 11/32 elapsed 130s ETA 29m24s
+[heartbeat] distill 7.2% stage A step 23/122 micro 5/32 elapsed 135s ETA 29m02s
+[heartbeat] distill 7.2% stage A step 23/122 micro 32/32 elapsed 140s ETA 30m07s
+[heartbeat] distill 7.5% stage A step 24/122 micro 26/32 elapsed 145s ETA 29m44s
+[heartbeat] distill 7.8% stage A step 25/122 micro 20/32 elapsed 150s ETA 29m22s
+[heartbeat] distill 8.2% stage A step 26/122 micro 12/32 elapsed 155s ETA 29m02s
+[heartbeat] distill 8.5% stage A step 27/122 micro 5/32 elapsed 160s ETA 28m43s
+[heartbeat] distill 8.8% stage A step 28/122 micro 1/32 elapsed 165s ETA 28m25s
+[heartbeat] distill 8.8% stage A step 28/122 micro 26/32 elapsed 170s ETA 29m16s
+[heartbeat] distill 9.2% stage A step 29/122 micro 21/32 elapsed 175s ETA 28m57s
+[heartbeat] distill 9.5% stage A step 30/122 micro 16/32 elapsed 180s ETA 28m39s
+stage A step 30/122 global 30/306 loss 1.4242e+00 tok/s 5378 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 2.30e-01 5.74e-02 2.46e-02 2.92e-02 3.80e-02 1.40e-01 9.90e-02 1.41e-01 9.54e-02 2.43e-01 2.04e-01 1.23e-01
+[heartbeat] distill 9.8% stage A step 31/122 micro 10/32 elapsed 185s ETA 28m22s
+[heartbeat] distill 10.1% stage A step 32/122 micro 5/32 elapsed 190s ETA 28m05s
+[heartbeat] distill 10.1% stage A step 32/122 micro 32/32 elapsed 195s ETA 28m49s
+[heartbeat] distill 10.5% stage A step 33/122 micro 27/32 elapsed 200s ETA 28m32s
+[heartbeat] distill 10.8% stage A step 34/122 micro 22/32 elapsed 205s ETA 28m15s
+[heartbeat] distill 11.1% stage A step 35/122 micro 15/32 elapsed 210s ETA 28m00s
+[heartbeat] distill 11.4% stage A step 36/122 micro 8/32 elapsed 215s ETA 27m44s
+[heartbeat] distill 11.8% stage A step 37/122 micro 3/32 elapsed 220s ETA 27m30s
+[heartbeat] distill 11.8% stage A step 37/122 micro 30/32 elapsed 225s ETA 28m07s
+[heartbeat] distill 12.1% stage A step 38/122 micro 24/32 elapsed 230s ETA 27m52s
+[heartbeat] distill 12.4% stage A step 39/122 micro 18/32 elapsed 235s ETA 27m37s
+[heartbeat] distill 12.7% stage A step 40/122 micro 13/32 elapsed 240s ETA 27m23s
+stage A step 40/122 global 40/306 loss 7.3271e-01 tok/s 5422 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 5.87e-02 1.63e-02 1.26e-02 1.98e-02 9.12e-03 9.43e-02 5.79e-02 1.09e-01 3.70e-02 1.13e-01 1.38e-01 6.68e-02
+[heartbeat] distill 13.1% stage A step 41/122 micro 8/32 elapsed 245s ETA 27m09s
+[heartbeat] distill 13.4% stage A step 42/122 micro 2/32 elapsed 250s ETA 26m55s
+[heartbeat] distill 13.4% stage A step 42/122 micro 28/32 elapsed 255s ETA 27m28s
+[heartbeat] distill 13.7% stage A step 43/122 micro 22/32 elapsed 260s ETA 27m14s
+[heartbeat] distill 14.1% stage A step 44/122 micro 16/32 elapsed 265s ETA 27m00s
+[heartbeat] distill 14.4% stage A step 45/122 micro 11/32 elapsed 270s ETA 26m47s
+[heartbeat] distill 14.7% stage A step 46/122 micro 5/32 elapsed 275s ETA 26m35s
+[heartbeat] distill 14.7% stage A step 46/122 micro 32/32 elapsed 280s ETA 27m04s
+[heartbeat] distill 15.0% stage A step 47/122 micro 27/32 elapsed 285s ETA 26m50s
+[heartbeat] distill 15.4% stage A step 48/122 micro 21/32 elapsed 290s ETA 26m38s
+[heartbeat] distill 15.7% stage A step 49/122 micro 15/32 elapsed 295s ETA 26m25s
+[heartbeat] distill 16.0% stage A step 50/122 micro 9/32 elapsed 300s ETA 26m13s
+stage A step 50/122 global 50/306 loss 5.8274e-01 tok/s 5397 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 9.30e-03 9.97e-03 8.87e-03 1.73e-02 7.18e-03 8.91e-02 5.20e-02 1.03e-01 3.58e-02 9.88e-02 1.03e-01 4.85e-02
+[heartbeat] distill 16.3% stage A step 51/122 micro 3/32 elapsed 305s ETA 26m01s
+[heartbeat] distill 16.3% stage A step 51/122 micro 28/32 elapsed 310s ETA 26m27s
+[heartbeat] distill 16.7% stage A step 52/122 micro 24/32 elapsed 315s ETA 26m15s
+[heartbeat] distill 17.0% stage A step 53/122 micro 19/32 elapsed 320s ETA 26m03s
+[heartbeat] distill 17.3% stage A step 54/122 micro 13/32 elapsed 325s ETA 25m51s
+[heartbeat] distill 17.6% stage A step 55/122 micro 7/32 elapsed 330s ETA 25m40s
+[heartbeat] distill 18.0% stage A step 56/122 micro 2/32 elapsed 335s ETA 25m28s
+[heartbeat] distill 18.0% stage A step 56/122 micro 29/32 elapsed 340s ETA 25m51s
+[heartbeat] distill 18.3% stage A step 57/122 micro 24/32 elapsed 345s ETA 25m40s
+[heartbeat] distill 18.6% stage A step 58/122 micro 19/32 elapsed 350s ETA 25m29s
+[heartbeat] distill 19.0% stage A step 59/122 micro 12/32 elapsed 355s ETA 25m17s
+[heartbeat] distill 19.3% stage A step 60/122 micro 7/32 elapsed 360s ETA 25m07s
+[heartbeat] distill 19.3% stage A step 60/122 micro 32/32 elapsed 365s ETA 25m28s
+stage A step 60/122 global 60/306 loss 4.9565e-01 tok/s 5410 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 7.33e-03 7.64e-03 2.41e-03 1.60e-02 5.63e-03 7.77e-02 4.50e-02 8.49e-02 2.91e-02 8.54e-02 9.27e-02 4.18e-02
+[heartbeat] validate 0.4% blocks 1/242 elapsed 0s ETA 0m00s
+[heartbeat] distill 19.6% stage A step 60/122 elapsed 370s ETA 25m17s
+[heartbeat] validate 12.8% blocks 31/242 elapsed 5s ETA 0m34s
+[heartbeat] distill 19.6% stage A step 60/122 elapsed 375s ETA 25m37s
+[heartbeat] validate 25.2% blocks 61/242 elapsed 10s ETA 0m29s
+[heartbeat] distill 19.6% stage A step 60/122 elapsed 380s ETA 25m58s
+[heartbeat] validate 37.6% blocks 91/242 elapsed 15s ETA 0m24s
+[heartbeat] distill 19.6% stage A step 60/122 elapsed 385s ETA 26m18s
+[heartbeat] validate 50.0% blocks 121/242 elapsed 20s ETA 0m20s
+[heartbeat] distill 19.6% stage A step 60/122 elapsed 390s ETA 26m39s
+[heartbeat] validate 62.4% blocks 151/242 elapsed 25s ETA 0m15s
+[heartbeat] distill 19.6% stage A step 60/122 elapsed 395s ETA 26m59s
+[heartbeat] validate 74.8% blocks 181/242 elapsed 30s ETA 0m10s
+[heartbeat] distill 19.6% stage A step 60/122 elapsed 400s ETA 27m20s
+[heartbeat] validate 87.2% blocks 211/242 elapsed 35s ETA 0m05s
+[heartbeat] distill 19.6% stage A step 60/122 elapsed 405s ETA 27m40s
+[heartbeat] validate 99.6% blocks 241/242 elapsed 40s ETA 0m00s
+[heartbeat] validate 100.0% blocks 242/242 elapsed 40s ETA 0m00s
+stage A step 60 val nll 3.2144 ppl 24.8872 kl 1.9632e-01 tokens 247566
+[heartbeat] distill 19.6% stage A step 61/122 micro 25/32 elapsed 410s ETA 28m01s
+[heartbeat] distill 19.9% stage A step 62/122 micro 19/32 elapsed 415s ETA 27m46s
+[heartbeat] distill 20.3% stage A step 63/122 micro 13/32 elapsed 420s ETA 27m32s
+[heartbeat] distill 20.6% stage A step 64/122 micro 6/32 elapsed 425s ETA 27m19s
+[heartbeat] distill 20.9% stage A step 65/122 micro 1/32 elapsed 430s ETA 27m06s
+[heartbeat] distill 20.9% stage A step 65/122 micro 26/32 elapsed 435s ETA 27m24s
+[heartbeat] distill 21.2% stage A step 66/122 micro 20/32 elapsed 440s ETA 27m11s
+[heartbeat] distill 21.6% stage A step 67/122 micro 14/32 elapsed 445s ETA 26m58s
+[heartbeat] distill 21.9% stage A step 68/122 micro 9/32 elapsed 450s ETA 26m45s
+[heartbeat] distill 22.2% stage A step 69/122 micro 3/32 elapsed 455s ETA 26m32s
+[heartbeat] distill 22.2% stage A step 69/122 micro 30/32 elapsed 460s ETA 26m50s
+[heartbeat] distill 22.5% stage A step 70/122 micro 25/32 elapsed 465s ETA 26m37s
+stage A step 70/122 global 70/306 loss 4.6193e-01 tok/s 5395 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 6.96e-03 6.46e-03 1.94e-03 1.57e-02 4.72e-03 7.42e-02 4.34e-02 8.04e-02 2.62e-02 7.74e-02 8.48e-02 3.98e-02
+[heartbeat] distill 22.9% stage A step 71/122 micro 19/32 elapsed 470s ETA 26m24s
+[heartbeat] distill 23.2% stage A step 72/122 micro 14/32 elapsed 475s ETA 26m12s
+[heartbeat] distill 23.5% stage A step 73/122 micro 7/32 elapsed 480s ETA 26m00s
+[heartbeat] distill 23.9% stage A step 74/122 micro 2/32 elapsed 485s ETA 25m48s
+[heartbeat] distill 23.9% stage A step 74/122 micro 29/32 elapsed 490s ETA 26m04s
+[heartbeat] distill 24.2% stage A step 75/122 micro 22/32 elapsed 495s ETA 25m51s
+[heartbeat] distill 24.5% stage A step 76/122 micro 15/32 elapsed 500s ETA 25m40s
+[heartbeat] distill 24.8% stage A step 77/122 micro 10/32 elapsed 505s ETA 25m28s
+[heartbeat] distill 25.2% stage A step 78/122 micro 3/32 elapsed 510s ETA 25m16s
+[heartbeat] distill 25.2% stage A step 78/122 micro 29/32 elapsed 515s ETA 25m31s
+[heartbeat] distill 25.5% stage A step 79/122 micro 23/32 elapsed 520s ETA 25m20s
+[heartbeat] distill 25.8% stage A step 80/122 micro 16/32 elapsed 525s ETA 25m08s
+stage A step 80/122 global 80/306 loss 4.4644e-01 tok/s 5314 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 6.45e-03 5.97e-03 1.81e-03 1.49e-02 4.27e-03 7.36e-02 3.93e-02 8.41e-02 2.70e-02 7.53e-02 7.84e-02 3.54e-02
+[heartbeat] distill 26.1% stage A step 81/122 micro 9/32 elapsed 530s ETA 24m57s
+[heartbeat] distill 26.5% stage A step 82/122 micro 3/32 elapsed 535s ETA 24m46s
+[heartbeat] distill 26.5% stage A step 82/122 micro 30/32 elapsed 540s ETA 25m00s
+[heartbeat] distill 26.8% stage A step 83/122 micro 25/32 elapsed 545s ETA 24m48s
+[heartbeat] distill 27.1% stage A step 84/122 micro 19/32 elapsed 550s ETA 24m37s
+[heartbeat] distill 27.5% stage A step 85/122 micro 13/32 elapsed 555s ETA 24m26s
+[heartbeat] distill 27.8% stage A step 86/122 micro 7/32 elapsed 560s ETA 24m16s
+[heartbeat] distill 28.1% stage A step 87/122 micro 2/32 elapsed 565s ETA 24m05s
+[heartbeat] distill 28.1% stage A step 87/122 micro 29/32 elapsed 570s ETA 24m18s
+[heartbeat] distill 28.4% stage A step 88/122 micro 24/32 elapsed 575s ETA 24m07s
+[heartbeat] distill 28.8% stage A step 89/122 micro 16/32 elapsed 580s ETA 23m56s
+[heartbeat] distill 29.1% stage A step 90/122 micro 11/32 elapsed 585s ETA 23m46s
+stage A step 90/122 global 90/306 loss 4.1362e-01 tok/s 5387 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 5.99e-03 5.60e-03 1.59e-03 1.40e-02 3.60e-03 6.85e-02 3.99e-02 7.42e-02 2.20e-02 6.85e-02 7.55e-02 3.41e-02
+[heartbeat] distill 29.4% stage A step 91/122 micro 5/32 elapsed 590s ETA 23m36s
+[heartbeat] distill 29.4% stage A step 91/122 micro 32/32 elapsed 595s ETA 23m48s
+[heartbeat] distill 29.7% stage A step 92/122 micro 26/32 elapsed 600s ETA 23m37s
+[heartbeat] distill 30.1% stage A step 93/122 micro 20/32 elapsed 605s ETA 23m27s
+[heartbeat] distill 30.4% stage A step 94/122 micro 15/32 elapsed 610s ETA 23m17s
+[heartbeat] distill 30.7% stage A step 95/122 micro 7/32 elapsed 615s ETA 23m07s
+[heartbeat] distill 31.0% stage A step 96/122 micro 1/32 elapsed 620s ETA 22m57s
+[heartbeat] distill 31.0% stage A step 96/122 micro 27/32 elapsed 625s ETA 23m08s
+[heartbeat] distill 31.4% stage A step 97/122 micro 21/32 elapsed 630s ETA 22m58s
+[heartbeat] distill 31.7% stage A step 98/122 micro 14/32 elapsed 635s ETA 22m48s
+[heartbeat] distill 32.0% stage A step 99/122 micro 9/32 elapsed 640s ETA 22m38s
+[heartbeat] distill 32.4% stage A step 100/122 micro 3/32 elapsed 645s ETA 22m28s
+[heartbeat] distill 32.4% stage A step 100/122 micro 29/32 elapsed 650s ETA 22m39s
+stage A step 100/122 global 100/306 loss 4.1637e-01 tok/s 5323 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 6.10e-03 5.26e-03 1.42e-03 1.35e-02 3.69e-03 7.02e-02 4.08e-02 7.81e-02 2.19e-02 6.78e-02 7.52e-02 3.24e-02
+[heartbeat] distill 32.7% stage A step 101/122 micro 23/32 elapsed 655s ETA 22m29s
+[heartbeat] distill 33.0% stage A step 102/122 micro 16/32 elapsed 660s ETA 22m19s
+[heartbeat] distill 33.3% stage A step 103/122 micro 10/32 elapsed 665s ETA 22m10s
+[heartbeat] distill 33.7% stage A step 104/122 micro 4/32 elapsed 670s ETA 22m00s
+[heartbeat] distill 33.7% stage A step 104/122 micro 30/32 elapsed 675s ETA 22m10s
+[heartbeat] distill 34.0% stage A step 105/122 micro 22/32 elapsed 680s ETA 22m00s
+[heartbeat] distill 34.3% stage A step 106/122 micro 17/32 elapsed 685s ETA 21m51s
+[heartbeat] distill 34.6% stage A step 107/122 micro 11/32 elapsed 690s ETA 21m41s
+[heartbeat] distill 35.0% stage A step 108/122 micro 6/32 elapsed 695s ETA 21m32s
+[heartbeat] distill 35.3% stage A step 109/122 micro 1/32 elapsed 700s ETA 21m23s
+[heartbeat] distill 35.3% stage A step 109/122 micro 26/32 elapsed 705s ETA 21m32s
+[heartbeat] distill 35.6% stage A step 110/122 micro 21/32 elapsed 710s ETA 21m23s
+stage A step 110/122 global 110/306 loss 4.1086e-01 tok/s 5331 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 5.73e-03 5.06e-03 1.36e-03 1.37e-02 3.25e-03 7.09e-02 4.08e-02 7.76e-02 2.12e-02 6.64e-02 7.37e-02 3.12e-02
+[heartbeat] distill 35.9% stage A step 111/122 micro 14/32 elapsed 715s ETA 21m14s
+[heartbeat] distill 36.3% stage A step 112/122 micro 8/32 elapsed 720s ETA 21m04s
+[heartbeat] distill 36.6% stage A step 113/122 micro 3/32 elapsed 725s ETA 20m55s
+[heartbeat] distill 36.6% stage A step 113/122 micro 30/32 elapsed 730s ETA 21m04s
+[heartbeat] distill 36.9% stage A step 114/122 micro 24/32 elapsed 735s ETA 20m55s
+[heartbeat] distill 37.3% stage A step 115/122 micro 19/32 elapsed 740s ETA 20m46s
+[heartbeat] distill 37.6% stage A step 116/122 micro 13/32 elapsed 745s ETA 20m37s
+[heartbeat] distill 37.9% stage A step 117/122 micro 8/32 elapsed 750s ETA 20m28s
+[heartbeat] distill 38.2% stage A step 118/122 micro 2/32 elapsed 755s ETA 20m19s
+[heartbeat] distill 38.2% stage A step 118/122 micro 29/32 elapsed 760s ETA 20m27s
+[heartbeat] distill 38.6% stage A step 119/122 micro 23/32 elapsed 765s ETA 20m18s
+[heartbeat] distill 38.9% stage A step 120/122 micro 18/32 elapsed 770s ETA 20m10s
+stage A step 120/122 global 120/306 loss 3.6498e-01 tok/s 5411 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 5.48e-03 4.83e-03 1.26e-03 1.26e-02 3.35e-03 6.22e-02 3.45e-02 6.34e-02 1.87e-02 6.00e-02 6.82e-02 3.05e-02
+[heartbeat] validate 0.4% blocks 1/242 elapsed 0s ETA 0m00s
+[heartbeat] distill 39.2% stage A step 120/122 elapsed 775s ETA 20m01s
+[heartbeat] validate 12.8% blocks 31/242 elapsed 5s ETA 0m34s
+[heartbeat] distill 39.2% stage A step 120/122 elapsed 780s ETA 20m09s
+[heartbeat] validate 25.2% blocks 61/242 elapsed 10s ETA 0m29s
+[heartbeat] distill 39.2% stage A step 120/122 elapsed 785s ETA 20m16s
+[heartbeat] validate 37.6% blocks 91/242 elapsed 15s ETA 0m25s
+[heartbeat] distill 39.2% stage A step 120/122 elapsed 790s ETA 20m24s
+[heartbeat] validate 50.0% blocks 121/242 elapsed 20s ETA 0m20s
+[heartbeat] distill 39.2% stage A step 120/122 elapsed 795s ETA 20m32s
+[heartbeat] validate 62.4% blocks 151/242 elapsed 25s ETA 0m15s
+[heartbeat] distill 39.2% stage A step 120/122 elapsed 800s ETA 20m40s
+[heartbeat] validate 74.8% blocks 181/242 elapsed 30s ETA 0m10s
+[heartbeat] distill 39.2% stage A step 120/122 elapsed 805s ETA 20m47s
+[heartbeat] validate 87.2% blocks 211/242 elapsed 35s ETA 0m05s
+[heartbeat] distill 39.2% stage A step 120/122 elapsed 810s ETA 20m55s
+[heartbeat] validate 99.6% blocks 241/242 elapsed 40s ETA 0m00s
+[heartbeat] validate 100.0% blocks 242/242 elapsed 40s ETA 0m00s
+stage A step 120 val nll 3.2013 ppl 24.5639 kl 1.8271e-01 tokens 247566
+[heartbeat] distill 39.2% stage A step 121/122 micro 8/32 elapsed 815s ETA 21m03s
+[heartbeat] distill 39.5% stage A step 122/122 micro 3/32 elapsed 820s ETA 20m53s
+[heartbeat] distill 39.5% stage A step 122/122 micro 30/32 elapsed 825s ETA 21m01s
+stage A step 122/122 global 122/306 loss 4.0088e-01 tok/s 5400 lr feature_maps=1.00e-02 window_gates=1.00e-02 relmse 5.53e-03 4.65e-03 1.26e-03 1.35e-02 3.12e-03 6.91e-02 3.87e-02 7.49e-02 2.00e-02 6.60e-02 7.28e-02 3.13e-02
+[heartbeat] validate 0.4% blocks 1/242 elapsed 0s ETA 0m00s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 830s ETA 20m51s
+[heartbeat] validate 9.5% blocks 23/242 elapsed 5s ETA 0m48s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 835s ETA 20m59s
+[heartbeat] validate 12.8% blocks 31/242 elapsed 10s ETA 1m11s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 840s ETA 21m06s
+[heartbeat] validate 16.1% blocks 39/242 elapsed 16s ETA 1m23s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 845s ETA 21m14s
+[heartbeat] validate 19.4% blocks 47/242 elapsed 21s ETA 1m30s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 850s ETA 21m22s
+[heartbeat] validate 22.7% blocks 55/242 elapsed 27s ETA 1m33s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 855s ETA 21m29s
+[heartbeat] validate 26.0% blocks 63/242 elapsed 32s ETA 1m33s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 860s ETA 21m37s
+[heartbeat] validate 29.3% blocks 71/242 elapsed 38s ETA 1m32s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 865s ETA 21m44s
+[heartbeat] validate 32.6% blocks 79/242 elapsed 44s ETA 1m31s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 870s ETA 21m52s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 875s ETA 21m59s
+[heartbeat] validate 36.0% blocks 87/242 elapsed 49s ETA 1m28s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 880s ETA 22m07s
+[heartbeat] validate 38.8% blocks 94/242 elapsed 54s ETA 1m26s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 885s ETA 22m14s
+[heartbeat] validate 41.7% blocks 101/242 elapsed 59s ETA 1m23s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 890s ETA 22m22s
+[heartbeat] validate 44.6% blocks 108/242 elapsed 64s ETA 1m20s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 895s ETA 22m29s
+[heartbeat] validate 47.9% blocks 116/242 elapsed 69s ETA 1m15s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 900s ETA 22m37s
+[heartbeat] validate 50.8% blocks 123/242 elapsed 74s ETA 1m12s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 905s ETA 22m44s
+[heartbeat] validate 53.7% blocks 130/242 elapsed 79s ETA 1m08s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 910s ETA 22m52s
+[heartbeat] validate 56.6% blocks 137/242 elapsed 84s ETA 1m05s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 915s ETA 23m00s
+[heartbeat] validate 59.5% blocks 144/242 elapsed 89s ETA 1m01s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 920s ETA 23m07s
+[heartbeat] validate 62.4% blocks 151/242 elapsed 94s ETA 0m57s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 925s ETA 23m15s
+[heartbeat] validate 65.3% blocks 158/242 elapsed 99s ETA 0m53s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 930s ETA 23m22s
+[heartbeat] validate 68.2% blocks 165/242 elapsed 104s ETA 0m48s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 935s ETA 23m30s
+[heartbeat] validate 71.5% blocks 173/242 elapsed 109s ETA 0m43s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 940s ETA 23m37s
+[heartbeat] validate 74.4% blocks 180/242 elapsed 114s ETA 0m39s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 945s ETA 23m45s
+[heartbeat] validate 77.3% blocks 187/242 elapsed 119s ETA 0m35s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 950s ETA 23m52s
+[heartbeat] validate 80.2% blocks 194/242 elapsed 124s ETA 0m30s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 955s ETA 24m00s
+[heartbeat] validate 83.1% blocks 201/242 elapsed 129s ETA 0m26s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 960s ETA 24m07s
+[heartbeat] validate 86.0% blocks 208/242 elapsed 134s ETA 0m22s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 965s ETA 24m15s
+[heartbeat] validate 88.8% blocks 215/242 elapsed 139s ETA 0m17s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 970s ETA 24m23s
+[heartbeat] validate 91.7% blocks 222/242 elapsed 144s ETA 0m13s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 975s ETA 24m30s
+[heartbeat] validate 94.6% blocks 229/242 elapsed 149s ETA 0m08s
+[heartbeat] distill 39.9% stage A step 122/122 elapsed 980s ETA 24m38s
+[heartbeat] validate 97.9% blocks 237/242 elapsed 154s ETA 0m03s
+[heartbeat] validate 100.0% blocks 242/242 elapsed 158s ETA 0m00s
+stage A step 122 val nll 3.2014 ppl 24.5657 kl 1.8296e-01 tokens 247566
+stage A done: 122 steps this run, last loss 0.400883, max loss 10.0508, tok/s 5376.03, saved e1-hedgehog-w64-sink4-poc10m.stage-A.safetensors
+stage B (logit_kl) steps 122, 32768 tokens per step, starting at step 0
+[heartbeat] distill 39.9% stage B step 1/122 micro 1/32 elapsed 985s ETA 24m45s
+[heartbeat] distill 39.9% stage B step 1/122 micro 7/32 elapsed 990s ETA 24m53s
+[heartbeat] distill 39.9% stage B step 1/122 micro 13/32 elapsed 995s ETA 25m00s
+[heartbeat] distill 39.9% stage B step 1/122 micro 19/32 elapsed 1000s ETA 25m08s
+[heartbeat] distill 39.9% stage B step 1/122 micro 24/32 elapsed 1005s ETA 25m15s
+[heartbeat] distill 39.9% stage B step 1/122 micro 30/32 elapsed 1010s ETA 25m23s
+[heartbeat] distill 40.2% stage B step 2/122 micro 3/32 elapsed 1015s ETA 25m10s
+[heartbeat] distill 40.2% stage B step 2/122 micro 8/32 elapsed 1020s ETA 25m17s
+[heartbeat] distill 40.2% stage B step 2/122 micro 14/32 elapsed 1025s ETA 25m25s
+[heartbeat] distill 40.2% stage B step 2/122 micro 20/32 elapsed 1030s ETA 25m32s
+[heartbeat] distill 40.2% stage B step 2/122 micro 26/32 elapsed 1035s ETA 25m39s
+[heartbeat] distill 40.2% stage B step 2/122 micro 32/32 elapsed 1040s ETA 25m47s
+[heartbeat] distill 40.5% stage B step 3/122 micro 5/32 elapsed 1045s ETA 25m33s
+[heartbeat] distill 40.5% stage B step 3/122 micro 11/32 elapsed 1050s ETA 25m41s
+[heartbeat] distill 40.5% stage B step 3/122 micro 17/32 elapsed 1055s ETA 25m48s
+[heartbeat] distill 40.5% stage B step 3/122 micro 23/32 elapsed 1060s ETA 25m55s
+[heartbeat] distill 40.5% stage B step 3/122 micro 29/32 elapsed 1065s ETA 26m03s
+[heartbeat] distill 40.8% stage B step 4/122 micro 1/32 elapsed 1070s ETA 25m49s
+[heartbeat] distill 40.8% stage B step 4/122 micro 7/32 elapsed 1075s ETA 25m56s
+[heartbeat] distill 40.8% stage B step 4/122 micro 13/32 elapsed 1080s ETA 26m03s
+[heartbeat] distill 40.8% stage B step 4/122 micro 19/32 elapsed 1085s ETA 26m11s
+[heartbeat] distill 40.8% stage B step 4/122 micro 24/32 elapsed 1090s ETA 26m18s
+[heartbeat] distill 40.8% stage B step 4/122 micro 30/32 elapsed 1095s ETA 26m25s
+[heartbeat] distill 41.2% stage B step 5/122 micro 3/32 elapsed 1100s ETA 26m11s
+[heartbeat] distill 41.2% stage B step 5/122 micro 9/32 elapsed 1105s ETA 26m18s
+[heartbeat] distill 41.2% stage B step 5/122 micro 15/32 elapsed 1110s ETA 26m25s
+[heartbeat] distill 41.2% stage B step 5/122 micro 21/32 elapsed 1115s ETA 26m32s
+[heartbeat] distill 41.2% stage B step 5/122 micro 27/32 elapsed 1120s ETA 26m40s
+[heartbeat] distill 41.2% stage B step 5/122 micro 32/32 elapsed 1125s ETA 26m47s
+[heartbeat] distill 41.5% stage B step 6/122 micro 5/32 elapsed 1130s ETA 26m32s
+[heartbeat] distill 41.5% stage B step 6/122 micro 11/32 elapsed 1135s ETA 26m39s
+[heartbeat] distill 41.5% stage B step 6/122 micro 17/32 elapsed 1140s ETA 26m46s
+[heartbeat] distill 41.5% stage B step 6/122 micro 23/32 elapsed 1145s ETA 26m53s
+[heartbeat] distill 41.5% stage B step 6/122 micro 29/32 elapsed 1150s ETA 27m00s
+[heartbeat] distill 41.8% stage B step 7/122 micro 2/32 elapsed 1155s ETA 26m46s
+[heartbeat] distill 41.8% stage B step 7/122 micro 7/32 elapsed 1160s ETA 26m53s
+[heartbeat] distill 41.8% stage B step 7/122 micro 13/32 elapsed 1165s ETA 27m00s
+[heartbeat] distill 41.8% stage B step 7/122 micro 19/32 elapsed 1170s ETA 27m07s
+[heartbeat] distill 41.8% stage B step 7/122 micro 25/32 elapsed 1175s ETA 27m14s
+[heartbeat] distill 41.8% stage B step 7/122 micro 31/32 elapsed 1180s ETA 27m20s
+[heartbeat] distill 42.2% stage B step 8/122 micro 4/32 elapsed 1185s ETA 27m05s
+[heartbeat] distill 42.2% stage B step 8/122 micro 10/32 elapsed 1190s ETA 27m12s
+[heartbeat] distill 42.2% stage B step 8/122 micro 16/32 elapsed 1195s ETA 27m19s
+[heartbeat] distill 42.2% stage B step 8/122 micro 22/32 elapsed 1200s ETA 27m26s
+[heartbeat] distill 42.2% stage B step 8/122 micro 27/32 elapsed 1205s ETA 27m33s
+[heartbeat] distill 42.2% stage B step 8/122 micro 32/32 elapsed 1210s ETA 27m40s
+[heartbeat] distill 42.5% stage B step 9/122 micro 6/32 elapsed 1215s ETA 27m24s
+[heartbeat] distill 42.5% stage B step 9/122 micro 12/32 elapsed 1220s ETA 27m31s
+[heartbeat] distill 42.5% stage B step 9/122 micro 18/32 elapsed 1225s ETA 27m38s
+[heartbeat] distill 42.5% stage B step 9/122 micro 24/32 elapsed 1230s ETA 27m45s
+[heartbeat] distill 42.5% stage B step 9/122 micro 30/32 elapsed 1235s ETA 27m52s
+[heartbeat] distill 42.8% stage B step 10/122 micro 2/32 elapsed 1240s ETA 27m36s
+[heartbeat] distill 42.8% stage B step 10/122 micro 8/32 elapsed 1245s ETA 27m43s
+[heartbeat] distill 42.8% stage B step 10/122 micro 14/32 elapsed 1250s ETA 27m49s
+[heartbeat] distill 42.8% stage B step 10/122 micro 20/32 elapsed 1255s ETA 27m56s
+[heartbeat] distill 42.8% stage B step 10/122 micro 26/32 elapsed 1260s ETA 28m03s
+[heartbeat] distill 42.8% stage B step 10/122 micro 32/32 elapsed 1265s ETA 28m09s
+stage B step 10/122 global 132/306 loss 1.4199e-01 tok/s 1162 lr feature_maps=5.00e-05 mixer=5.00e-05 backbone=5.00e-06
+[heartbeat] distill 43.1% stage B step 11/122 micro 4/32 elapsed 1270s ETA 27m54s
+[heartbeat] distill 43.1% stage B step 11/122 micro 10/32 elapsed 1275s ETA 28m00s
+[heartbeat] distill 43.1% stage B step 11/122 micro 16/32 elapsed 1280s ETA 28m07s
+[heartbeat] distill 43.1% stage B step 11/122 micro 22/32 elapsed 1285s ETA 28m13s
+[heartbeat] distill 43.1% stage B step 11/122 micro 28/32 elapsed 1290s ETA 28m20s
+[heartbeat] distill 43.5% stage B step 12/122 micro 1/32 elapsed 1295s ETA 28m04s
+[heartbeat] distill 43.5% stage B step 12/122 micro 6/32 elapsed 1300s ETA 28m11s
+[heartbeat] distill 43.5% stage B step 12/122 micro 12/32 elapsed 1305s ETA 28m17s
+[heartbeat] distill 43.5% stage B step 12/122 micro 18/32 elapsed 1310s ETA 28m24s
+[heartbeat] distill 43.5% stage B step 12/122 micro 24/32 elapsed 1315s ETA 28m30s
+[heartbeat] distill 43.5% stage B step 12/122 micro 30/32 elapsed 1320s ETA 28m37s
+[heartbeat] distill 43.8% stage B step 13/122 micro 3/32 elapsed 1325s ETA 28m20s
+[heartbeat] distill 43.8% stage B step 13/122 micro 9/32 elapsed 1330s ETA 28m27s
+[heartbeat] distill 43.8% stage B step 13/122 micro 15/32 elapsed 1335s ETA 28m33s
+[heartbeat] distill 43.8% stage B step 13/122 micro 21/32 elapsed 1340s ETA 28m40s
+[heartbeat] distill 43.8% stage B step 13/122 micro 27/32 elapsed 1345s ETA 28m46s
+[heartbeat] distill 43.8% stage B step 13/122 micro 32/32 elapsed 1350s ETA 28m52s
+[heartbeat] distill 44.1% stage B step 14/122 micro 5/32 elapsed 1355s ETA 28m36s
+[heartbeat] distill 44.1% stage B step 14/122 micro 11/32 elapsed 1360s ETA 28m42s
+[heartbeat] distill 44.1% stage B step 14/122 micro 17/32 elapsed 1365s ETA 28m49s
+[heartbeat] distill 44.1% stage B step 14/122 micro 23/32 elapsed 1370s ETA 28m55s
+[heartbeat] distill 44.1% stage B step 14/122 micro 29/32 elapsed 1375s ETA 29m01s
+[heartbeat] distill 44.4% stage B step 15/122 micro 2/32 elapsed 1380s ETA 28m45s
+[heartbeat] distill 44.4% stage B step 15/122 micro 7/32 elapsed 1385s ETA 28m51s
+[heartbeat] distill 44.4% stage B step 15/122 micro 13/32 elapsed 1390s ETA 28m57s
+[heartbeat] distill 44.4% stage B step 15/122 micro 19/32 elapsed 1395s ETA 29m03s
+[heartbeat] distill 44.4% stage B step 15/122 micro 25/32 elapsed 1400s ETA 29m10s
+[heartbeat] distill 44.4% stage B step 15/122 micro 31/32 elapsed 1405s ETA 29m16s
+[heartbeat] distill 44.8% stage B step 16/122 micro 3/32 elapsed 1410s ETA 28m59s
+[heartbeat] distill 44.8% stage B step 16/122 micro 9/32 elapsed 1415s ETA 29m05s
+[heartbeat] distill 44.8% stage B step 16/122 micro 15/32 elapsed 1420s ETA 29m11s
+[heartbeat] distill 44.8% stage B step 16/122 micro 21/32 elapsed 1425s ETA 29m17s
+[heartbeat] distill 44.8% stage B step 16/122 micro 27/32 elapsed 1430s ETA 29m24s
+[heartbeat] distill 44.8% stage B step 16/122 micro 32/32 elapsed 1435s ETA 29m30s
+[heartbeat] distill 45.1% stage B step 17/122 micro 6/32 elapsed 1440s ETA 29m13s
+[heartbeat] distill 45.1% stage B step 17/122 micro 12/32 elapsed 1445s ETA 29m19s
+[heartbeat] distill 45.1% stage B step 17/122 micro 18/32 elapsed 1450s ETA 29m25s
+[heartbeat] distill 45.1% stage B step 17/122 micro 24/32 elapsed 1455s ETA 29m31s
+[heartbeat] distill 45.1% stage B step 17/122 micro 30/32 elapsed 1460s ETA 29m37s
+[heartbeat] distill 45.4% stage B step 18/122 micro 2/32 elapsed 1465s ETA 29m20s
+[heartbeat] distill 45.4% stage B step 18/122 micro 8/32 elapsed 1470s ETA 29m26s
+[heartbeat] distill 45.4% stage B step 18/122 micro 14/32 elapsed 1475s ETA 29m32s
+[heartbeat] distill 45.4% stage B step 18/122 micro 20/32 elapsed 1480s ETA 29m38s
+[heartbeat] distill 45.4% stage B step 18/122 micro 26/32 elapsed 1485s ETA 29m44s
+[heartbeat] distill 45.4% stage B step 18/122 micro 32/32 elapsed 1490s ETA 29m50s
+[heartbeat] distill 45.8% stage B step 19/122 micro 4/32 elapsed 1495s ETA 29m32s
+[heartbeat] distill 45.8% stage B step 19/122 micro 10/32 elapsed 1500s ETA 29m38s
+[heartbeat] distill 45.8% stage B step 19/122 micro 16/32 elapsed 1505s ETA 29m44s
+[heartbeat] distill 45.8% stage B step 19/122 micro 22/32 elapsed 1510s ETA 29m50s
+[heartbeat] distill 45.8% stage B step 19/122 micro 28/32 elapsed 1515s ETA 29m56s
+[heartbeat] distill 46.1% stage B step 20/122 micro 1/32 elapsed 1520s ETA 29m38s
+[heartbeat] distill 46.1% stage B step 20/122 micro 7/32 elapsed 1525s ETA 29m44s
+[heartbeat] distill 46.1% stage B step 20/122 micro 12/32 elapsed 1530s ETA 29m50s
+[heartbeat] distill 46.1% stage B step 20/122 micro 18/32 elapsed 1535s ETA 29m56s
+[heartbeat] distill 46.1% stage B step 20/122 micro 24/32 elapsed 1540s ETA 30m02s
+[heartbeat] distill 46.1% stage B step 20/122 micro 30/32 elapsed 1545s ETA 30m08s
+stage B step 20/122 global 142/306 loss 1.5304e-01 tok/s 1165 lr feature_maps=1.00e-04 mixer=1.00e-04 backbone=1.00e-05
+[heartbeat] distill 46.4% stage B step 21/122 micro 3/32 elapsed 1550s ETA 29m50s
+[heartbeat] distill 46.4% stage B step 21/122 micro 9/32 elapsed 1555s ETA 29m55s
+[heartbeat] distill 46.4% stage B step 21/122 micro 15/32 elapsed 1560s ETA 30m01s
+[heartbeat] distill 46.4% stage B step 21/122 micro 21/32 elapsed 1565s ETA 30m07s
+[heartbeat] distill 46.4% stage B step 21/122 micro 27/32 elapsed 1570s ETA 30m13s
+[heartbeat] distill 46.4% stage B step 21/122 micro 32/32 elapsed 1575s ETA 30m19s
+[heartbeat] distill 46.7% stage B step 22/122 micro 5/32 elapsed 1580s ETA 30m01s
+[heartbeat] distill 46.7% stage B step 22/122 micro 11/32 elapsed 1585s ETA 30m06s
+[heartbeat] distill 46.7% stage B step 22/122 micro 17/32 elapsed 1590s ETA 30m12s
+[heartbeat] distill 46.7% stage B step 22/122 micro 23/32 elapsed 1595s ETA 30m18s
+[heartbeat] distill 46.7% stage B step 22/122 micro 29/32 elapsed 1600s ETA 30m23s
+[heartbeat] distill 47.1% stage B step 23/122 micro 1/32 elapsed 1605s ETA 30m05s
+[heartbeat] distill 47.1% stage B step 23/122 micro 7/32 elapsed 1610s ETA 30m11s
+[heartbeat] distill 47.1% stage B step 23/122 micro 13/32 elapsed 1615s ETA 30m16s
+[heartbeat] distill 47.1% stage B step 23/122 micro 19/32 elapsed 1620s ETA 30m22s
+[heartbeat] distill 47.1% stage B step 23/122 micro 25/32 elapsed 1625s ETA 30m28s
+[heartbeat] distill 47.1% stage B step 23/122 micro 31/32 elapsed 1630s ETA 30m33s
+[heartbeat] distill 47.4% stage B step 24/122 micro 4/32 elapsed 1635s ETA 30m15s
+[heartbeat] distill 47.4% stage B step 24/122 micro 9/32 elapsed 1640s ETA 30m21s
+[heartbeat] distill 47.4% stage B step 24/122 micro 15/32 elapsed 1645s ETA 30m26s
+[heartbeat] distill 47.4% stage B step 24/122 micro 21/32 elapsed 1650s ETA 30m32s
+[heartbeat] distill 47.4% stage B step 24/122 micro 27/32 elapsed 1655s ETA 30m37s
+[heartbeat] distill 47.4% stage B step 24/122 micro 32/32 elapsed 1660s ETA 30m43s
+[heartbeat] distill 47.7% stage B step 25/122 micro 5/32 elapsed 1665s ETA 30m24s
+[heartbeat] distill 47.7% stage B step 25/122 micro 11/32 elapsed 1670s ETA 30m30s
+[heartbeat] distill 47.7% stage B step 25/122 micro 17/32 elapsed 1675s ETA 30m35s
+[heartbeat] distill 47.7% stage B step 25/122 micro 23/32 elapsed 1680s ETA 30m41s
+[heartbeat] distill 47.7% stage B step 25/122 micro 29/32 elapsed 1685s ETA 30m46s
+[heartbeat] distill 48.0% stage B step 26/122 micro 1/32 elapsed 1690s ETA 30m28s
+[heartbeat] distill 48.0% stage B step 26/122 micro 7/32 elapsed 1695s ETA 30m33s
+[heartbeat] distill 48.0% stage B step 26/122 micro 13/32 elapsed 1700s ETA 30m38s
+[heartbeat] distill 48.0% stage B step 26/122 micro 19/32 elapsed 1705s ETA 30m44s
+[heartbeat] distill 48.0% stage B step 26/122 micro 25/32 elapsed 1710s ETA 30m49s
+[heartbeat] distill 48.0% stage B step 26/122 micro 31/32 elapsed 1715s ETA 30m55s
+[heartbeat] distill 48.4% stage B step 27/122 micro 3/32 elapsed 1720s ETA 30m36s
+[heartbeat] distill 48.4% stage B step 27/122 micro 9/32 elapsed 1725s ETA 30m41s
+[heartbeat] distill 48.4% stage B step 27/122 micro 15/32 elapsed 1730s ETA 30m46s
+[heartbeat] distill 48.4% stage B step 27/122 micro 21/32 elapsed 1735s ETA 30m52s
+[heartbeat] distill 48.4% stage B step 27/122 micro 27/32 elapsed 1740s ETA 30m57s
+[heartbeat] distill 48.4% stage B step 27/122 micro 32/32 elapsed 1745s ETA 31m02s
+[heartbeat] distill 48.7% stage B step 28/122 micro 6/32 elapsed 1750s ETA 30m44s
+[heartbeat] distill 48.7% stage B step 28/122 micro 12/32 elapsed 1755s ETA 30m49s
+[heartbeat] distill 48.7% stage B step 28/122 micro 18/32 elapsed 1760s ETA 30m54s
+[heartbeat] distill 48.7% stage B step 28/122 micro 24/32 elapsed 1765s ETA 30m59s
+[heartbeat] distill 48.7% stage B step 28/122 micro 30/32 elapsed 1770s ETA 31m05s
+[heartbeat] distill 49.0% stage B step 29/122 micro 1/32 elapsed 1775s ETA 30m46s
+[heartbeat] distill 49.0% stage B step 29/122 micro 7/32 elapsed 1780s ETA 30m51s
+[heartbeat] distill 49.0% stage B step 29/122 micro 13/32 elapsed 1785s ETA 30m56s
+[heartbeat] distill 49.0% stage B step 29/122 micro 19/32 elapsed 1790s ETA 31m01s
+[heartbeat] distill 49.0% stage B step 29/122 micro 25/32 elapsed 1795s ETA 31m06s
+[heartbeat] distill 49.0% stage B step 29/122 micro 31/32 elapsed 1800s ETA 31m12s
+[heartbeat] distill 49.3% stage B step 30/122 micro 3/32 elapsed 1805s ETA 30m52s
+[heartbeat] distill 49.3% stage B step 30/122 micro 9/32 elapsed 1810s ETA 30m58s
+[heartbeat] distill 49.3% stage B step 30/122 micro 15/32 elapsed 1815s ETA 31m03s
+[heartbeat] distill 49.3% stage B step 30/122 micro 21/32 elapsed 1820s ETA 31m08s
+[heartbeat] distill 49.3% stage B step 30/122 micro 27/32 elapsed 1825s ETA 31m13s
+[heartbeat] distill 49.3% stage B step 30/122 micro 32/32 elapsed 1830s ETA 31m18s
+stage B step 30/122 global 152/306 loss 1.2668e-01 tok/s 1161 lr feature_maps=9.83e-05 mixer=9.83e-05 backbone=1.00e-05
+[heartbeat] distill 49.7% stage B step 31/122 micro 6/32 elapsed 1835s ETA 30m59s
+[heartbeat] distill 49.7% stage B step 31/122 micro 11/32 elapsed 1840s ETA 31m04s
+[heartbeat] distill 49.7% stage B step 31/122 micro 17/32 elapsed 1845s ETA 31m09s
+[heartbeat] distill 49.7% stage B step 31/122 micro 23/32 elapsed 1850s ETA 31m14s
+[heartbeat] distill 49.7% stage B step 31/122 micro 29/32 elapsed 1855s ETA 31m19s
+[heartbeat] distill 50.0% stage B step 32/122 micro 2/32 elapsed 1860s ETA 31m00s
+[heartbeat] distill 50.0% stage B step 32/122 micro 8/32 elapsed 1865s ETA 31m05s
+[heartbeat] distill 50.0% stage B step 32/122 micro 13/32 elapsed 1870s ETA 31m10s
+[heartbeat] distill 50.0% stage B step 32/122 micro 19/32 elapsed 1875s ETA 31m15s
+[heartbeat] distill 50.0% stage B step 32/122 micro 25/32 elapsed 1880s ETA 31m20s
+[heartbeat] distill 50.0% stage B step 32/122 micro 31/32 elapsed 1885s ETA 31m25s
+[heartbeat] distill 50.3% stage B step 33/122 micro 4/32 elapsed 1890s ETA 31m05s
+[heartbeat] distill 50.3% stage B step 33/122 micro 10/32 elapsed 1895s ETA 31m10s
+[heartbeat] distill 50.3% stage B step 33/122 micro 16/32 elapsed 1900s ETA 31m15s
+[heartbeat] distill 50.3% stage B step 33/122 micro 22/32 elapsed 1905s ETA 31m20s
+[heartbeat] distill 50.3% stage B step 33/122 micro 28/32 elapsed 1910s ETA 31m25s
+[heartbeat] distill 50.3% stage B step 33/122 micro 32/32 elapsed 1915s ETA 31m30s
+[heartbeat] distill 50.7% stage B step 34/122 micro 6/32 elapsed 1920s ETA 31m10s
+[heartbeat] distill 50.7% stage B step 34/122 micro 12/32 elapsed 1925s ETA 31m15s
+[heartbeat] distill 50.7% stage B step 34/122 micro 18/32 elapsed 1930s ETA 31m20s
+[heartbeat] distill 50.7% stage B step 34/122 micro 24/32 elapsed 1935s ETA 31m25s
+[heartbeat] distill 50.7% stage B step 34/122 micro 30/32 elapsed 1940s ETA 31m29s
+[heartbeat] distill 51.0% stage B step 35/122 micro 2/32 elapsed 1945s ETA 31m10s
+[heartbeat] distill 51.0% stage B step 35/122 micro 8/32 elapsed 1950s ETA 31m15s
+[heartbeat] distill 51.0% stage B step 35/122 micro 14/32 elapsed 1955s ETA 31m19s
+[heartbeat] distill 51.0% stage B step 35/122 micro 20/32 elapsed 1960s ETA 31m24s
+[heartbeat] distill 51.0% stage B step 35/122 micro 26/32 elapsed 1965s ETA 31m29s
+[heartbeat] distill 51.0% stage B step 35/122 micro 32/32 elapsed 1970s ETA 31m34s
+[heartbeat] distill 51.3% stage B step 36/122 micro 4/32 elapsed 1975s ETA 31m14s
+[heartbeat] distill 51.3% stage B step 36/122 micro 10/32 elapsed 1980s ETA 31m19s
+[heartbeat] distill 51.3% stage B step 36/122 micro 16/32 elapsed 1985s ETA 31m23s
+[heartbeat] distill 51.3% stage B step 36/122 micro 22/32 elapsed 1990s ETA 31m28s
+[heartbeat] distill 51.3% stage B step 36/122 micro 28/32 elapsed 1995s ETA 31m33s
+[heartbeat] distill 51.6% stage B step 37/122 micro 1/32 elapsed 2000s ETA 31m13s
+[heartbeat] distill 51.6% stage B step 37/122 micro 6/32 elapsed 2005s ETA 31m18s
+[heartbeat] distill 51.6% stage B step 37/122 micro 12/32 elapsed 2010s ETA 31m22s
+[heartbeat] distill 51.6% stage B step 37/122 micro 18/32 elapsed 2015s ETA 31m27s
+[heartbeat] distill 51.6% stage B step 37/122 micro 24/32 elapsed 2020s ETA 31m32s
+[heartbeat] distill 51.6% stage B step 37/122 micro 30/32 elapsed 2025s ETA 31m36s
+[heartbeat] distill 52.0% stage B step 38/122 micro 3/32 elapsed 2030s ETA 31m16s
+[heartbeat] distill 52.0% stage B step 38/122 micro 8/32 elapsed 2035s ETA 31m21s
+[heartbeat] distill 52.0% stage B step 38/122 micro 14/32 elapsed 2040s ETA 31m26s
+[heartbeat] distill 52.0% stage B step 38/122 micro 20/32 elapsed 2045s ETA 31m30s
+[heartbeat] distill 52.0% stage B step 38/122 micro 26/32 elapsed 2050s ETA 31m35s
+[heartbeat] distill 52.0% stage B step 38/122 micro 32/32 elapsed 2055s ETA 31m39s
+[heartbeat] distill 52.3% stage B step 39/122 micro 5/32 elapsed 2060s ETA 31m19s
+[heartbeat] distill 52.3% stage B step 39/122 micro 10/32 elapsed 2065s ETA 31m24s
+[heartbeat] distill 52.3% stage B step 39/122 micro 16/32 elapsed 2070s ETA 31m28s
+[heartbeat] distill 52.3% stage B step 39/122 micro 22/32 elapsed 2075s ETA 31m33s
+[heartbeat] distill 52.3% stage B step 39/122 micro 28/32 elapsed 2080s ETA 31m38s
+[heartbeat] distill 52.6% stage B step 40/122 micro 1/32 elapsed 2085s ETA 31m17s
+[heartbeat] distill 52.6% stage B step 40/122 micro 6/32 elapsed 2090s ETA 31m22s
+[heartbeat] distill 52.6% stage B step 40/122 micro 12/32 elapsed 2095s ETA 31m26s
+[heartbeat] distill 52.6% stage B step 40/122 micro 18/32 elapsed 2100s ETA 31m31s
+[heartbeat] distill 52.6% stage B step 40/122 micro 24/32 elapsed 2105s ETA 31m35s
+[heartbeat] distill 52.6% stage B step 40/122 micro 30/32 elapsed 2110s ETA 31m40s
+stage B step 40/122 global 162/306 loss 1.4996e-01 tok/s 1159 lr feature_maps=9.25e-05 mixer=9.25e-05 backbone=1.00e-05
+[heartbeat] distill 52.9% stage B step 41/122 micro 2/32 elapsed 2115s ETA 31m20s
+[heartbeat] distill 52.9% stage B step 41/122 micro 8/32 elapsed 2120s ETA 31m24s
+[heartbeat] distill 52.9% stage B step 41/122 micro 14/32 elapsed 2125s ETA 31m28s
+[heartbeat] distill 52.9% stage B step 41/122 micro 20/32 elapsed 2130s ETA 31m33s
+[heartbeat] distill 52.9% stage B step 41/122 micro 26/32 elapsed 2135s ETA 31m37s
+[heartbeat] distill 52.9% stage B step 41/122 micro 32/32 elapsed 2140s ETA 31m42s
+[heartbeat] distill 53.3% stage B step 42/122 micro 4/32 elapsed 2145s ETA 31m21s
+[heartbeat] distill 53.3% stage B step 42/122 micro 10/32 elapsed 2150s ETA 31m26s
+[heartbeat] distill 53.3% stage B step 42/122 micro 16/32 elapsed 2155s ETA 31m30s
+[heartbeat] distill 53.3% stage B step 42/122 micro 22/32 elapsed 2160s ETA 31m35s
+[heartbeat] distill 53.3% stage B step 42/122 micro 28/32 elapsed 2165s ETA 31m39s
+[heartbeat] distill 53.6% stage B step 43/122 micro 1/32 elapsed 2170s ETA 31m18s
+[heartbeat] distill 53.6% stage B step 43/122 micro 6/32 elapsed 2175s ETA 31m23s
+[heartbeat] distill 53.6% stage B step 43/122 micro 12/32 elapsed 2180s ETA 31m27s
+[heartbeat] distill 53.6% stage B step 43/122 micro 18/32 elapsed 2185s ETA 31m31s
+[heartbeat] distill 53.6% stage B step 43/122 micro 24/32 elapsed 2190s ETA 31m36s
+[heartbeat] distill 53.6% stage B step 43/122 micro 30/32 elapsed 2195s ETA 31m40s
+[heartbeat] distill 53.9% stage B step 44/122 micro 2/32 elapsed 2200s ETA 31m20s
+[heartbeat] distill 53.9% stage B step 44/122 micro 8/32 elapsed 2205s ETA 31m24s
+[heartbeat] distill 53.9% stage B step 44/122 micro 14/32 elapsed 2210s ETA 31m28s
+[heartbeat] distill 53.9% stage B step 44/122 micro 20/32 elapsed 2215s ETA 31m32s
+[heartbeat] distill 53.9% stage B step 44/122 micro 26/32 elapsed 2220s ETA 31m37s
+[heartbeat] distill 53.9% stage B step 44/122 micro 32/32 elapsed 2225s ETA 31m41s
+[heartbeat] distill 54.2% stage B step 45/122 micro 4/32 elapsed 2230s ETA 31m20s
+[heartbeat] distill 54.2% stage B step 45/122 micro 10/32 elapsed 2235s ETA 31m24s
+[heartbeat] distill 54.2% stage B step 45/122 micro 16/32 elapsed 2240s ETA 31m29s
+[heartbeat] distill 54.2% stage B step 45/122 micro 22/32 elapsed 2245s ETA 31m33s
+[heartbeat] distill 54.2% stage B step 45/122 micro 28/32 elapsed 2250s ETA 31m37s
+[heartbeat] distill 54.6% stage B step 46/122 micro 1/32 elapsed 2255s ETA 31m16s
+[heartbeat] distill 54.6% stage B step 46/122 micro 7/32 elapsed 2260s ETA 31m21s
+[heartbeat] distill 54.6% stage B step 46/122 micro 12/32 elapsed 2265s ETA 31m25s
+[heartbeat] distill 54.6% stage B step 46/122 micro 18/32 elapsed 2270s ETA 31m29s
+[heartbeat] distill 54.6% stage B step 46/122 micro 24/32 elapsed 2275s ETA 31m33s
+[heartbeat] distill 54.6% stage B step 46/122 micro 30/32 elapsed 2280s ETA 31m37s
+[heartbeat] distill 54.9% stage B step 47/122 micro 3/32 elapsed 2285s ETA 31m17s
+[heartbeat] distill 54.9% stage B step 47/122 micro 9/32 elapsed 2290s ETA 31m21s
+[heartbeat] distill 54.9% stage B step 47/122 micro 15/32 elapsed 2295s ETA 31m25s
+[heartbeat] distill 54.9% stage B step 47/122 micro 21/32 elapsed 2300s ETA 31m29s
+[heartbeat] distill 54.9% stage B step 47/122 micro 27/32 elapsed 2305s ETA 31m33s
+[heartbeat] distill 54.9% stage B step 47/122 micro 32/32 elapsed 2310s ETA 31m37s
+[heartbeat] distill 55.2% stage B step 48/122 micro 5/32 elapsed 2315s ETA 31m16s
+[heartbeat] distill 55.2% stage B step 48/122 micro 11/32 elapsed 2320s ETA 31m20s
+[heartbeat] distill 55.2% stage B step 48/122 micro 16/32 elapsed 2325s ETA 31m24s
+[heartbeat] distill 55.2% stage B step 48/122 micro 22/32 elapsed 2330s ETA 31m28s
+[heartbeat] distill 55.2% stage B step 48/122 micro 28/32 elapsed 2335s ETA 31m32s
+[heartbeat] distill 55.6% stage B step 49/122 micro 1/32 elapsed 2340s ETA 31m12s
+[heartbeat] distill 55.6% stage B step 49/122 micro 7/32 elapsed 2345s ETA 31m16s
+[heartbeat] distill 55.6% stage B step 49/122 micro 13/32 elapsed 2350s ETA 31m20s
+[heartbeat] distill 55.6% stage B step 49/122 micro 19/32 elapsed 2355s ETA 31m24s
+[heartbeat] distill 55.6% stage B step 49/122 micro 25/32 elapsed 2360s ETA 31m28s
+[heartbeat] distill 55.6% stage B step 49/122 micro 31/32 elapsed 2365s ETA 31m32s
+[heartbeat] distill 55.9% stage B step 50/122 micro 3/32 elapsed 2370s ETA 31m11s
+[heartbeat] distill 55.9% stage B step 50/122 micro 9/32 elapsed 2375s ETA 31m15s
+[heartbeat] distill 55.9% stage B step 50/122 micro 15/32 elapsed 2380s ETA 31m19s
+[heartbeat] distill 55.9% stage B step 50/122 micro 21/32 elapsed 2385s ETA 31m22s
+[heartbeat] distill 55.9% stage B step 50/122 micro 27/32 elapsed 2390s ETA 31m26s
+[heartbeat] distill 55.9% stage B step 50/122 micro 32/32 elapsed 2395s ETA 31m30s
+stage B step 50/122 global 172/306 loss 1.1948e-01 tok/s 1161 lr feature_maps=8.32e-05 mixer=8.32e-05 backbone=1.00e-05
+[heartbeat] distill 56.2% stage B step 51/122 micro 6/32 elapsed 2400s ETA 31m09s
+[heartbeat] distill 56.2% stage B step 51/122 micro 11/32 elapsed 2405s ETA 31m13s
+[heartbeat] distill 56.2% stage B step 51/122 micro 17/32 elapsed 2410s ETA 31m17s
+[heartbeat] distill 56.2% stage B step 51/122 micro 23/32 elapsed 2415s ETA 31m21s
+[heartbeat] distill 56.2% stage B step 51/122 micro 29/32 elapsed 2420s ETA 31m25s
+[heartbeat] distill 56.5% stage B step 52/122 micro 1/32 elapsed 2425s ETA 31m04s
+[heartbeat] distill 56.5% stage B step 52/122 micro 7/32 elapsed 2430s ETA 31m08s
+[heartbeat] distill 56.5% stage B step 52/122 micro 13/32 elapsed 2435s ETA 31m12s
+[heartbeat] distill 56.5% stage B step 52/122 micro 19/32 elapsed 2440s ETA 31m15s
+[heartbeat] distill 56.5% stage B step 52/122 micro 25/32 elapsed 2445s ETA 31m19s
+[heartbeat] distill 56.5% stage B step 52/122 micro 31/32 elapsed 2450s ETA 31m23s
+[heartbeat] distill 56.9% stage B step 53/122 micro 4/32 elapsed 2455s ETA 31m02s
+[heartbeat] distill 56.9% stage B step 53/122 micro 10/32 elapsed 2460s ETA 31m06s
+[heartbeat] distill 56.9% stage B step 53/122 micro 16/32 elapsed 2465s ETA 31m10s
+[heartbeat] distill 56.9% stage B step 53/122 micro 22/32 elapsed 2470s ETA 31m13s
+[heartbeat] distill 56.9% stage B step 53/122 micro 27/32 elapsed 2475s ETA 31m17s
+[heartbeat] distill 56.9% stage B step 53/122 micro 32/32 elapsed 2480s ETA 31m21s
+[heartbeat] distill 57.2% stage B step 54/122 micro 5/32 elapsed 2485s ETA 31m00s
+[heartbeat] distill 57.2% stage B step 54/122 micro 11/32 elapsed 2490s ETA 31m03s
+[heartbeat] distill 57.2% stage B step 54/122 micro 17/32 elapsed 2495s ETA 31m07s
+[heartbeat] distill 57.2% stage B step 54/122 micro 23/32 elapsed 2500s ETA 31m11s
+[heartbeat] distill 57.2% stage B step 54/122 micro 29/32 elapsed 2505s ETA 31m15s
+[heartbeat] distill 57.5% stage B step 55/122 micro 2/32 elapsed 2510s ETA 30m54s
+[heartbeat] distill 57.5% stage B step 55/122 micro 8/32 elapsed 2515s ETA 30m57s
+[heartbeat] distill 57.5% stage B step 55/122 micro 14/32 elapsed 2520s ETA 31m01s
+[heartbeat] distill 57.5% stage B step 55/122 micro 19/32 elapsed 2525s ETA 31m05s
+[heartbeat] distill 57.5% stage B step 55/122 micro 25/32 elapsed 2530s ETA 31m08s
+[heartbeat] distill 57.5% stage B step 55/122 micro 31/32 elapsed 2535s ETA 31m12s
+[heartbeat] distill 57.8% stage B step 56/122 micro 4/32 elapsed 2540s ETA 30m51s
+[heartbeat] distill 57.8% stage B step 56/122 micro 10/32 elapsed 2545s ETA 30m54s
+[heartbeat] distill 57.8% stage B step 56/122 micro 16/32 elapsed 2550s ETA 30m58s
+[heartbeat] distill 57.8% stage B step 56/122 micro 22/32 elapsed 2555s ETA 31m02s
+[heartbeat] distill 57.8% stage B step 56/122 micro 28/32 elapsed 2560s ETA 31m05s
+[heartbeat] distill 57.8% stage B step 56/122 micro 32/32 elapsed 2565s ETA 31m09s
+[heartbeat] distill 58.2% stage B step 57/122 micro 5/32 elapsed 2570s ETA 30m48s
+[heartbeat] distill 58.2% stage B step 57/122 micro 11/32 elapsed 2575s ETA 30m51s
+[heartbeat] distill 58.2% stage B step 57/122 micro 17/32 elapsed 2580s ETA 30m55s
+[heartbeat] distill 58.2% stage B step 57/122 micro 23/32 elapsed 2585s ETA 30m58s
+[heartbeat] distill 58.2% stage B step 57/122 micro 28/32 elapsed 2590s ETA 31m02s
+[heartbeat] distill 58.5% stage B step 58/122 micro 1/32 elapsed 2595s ETA 30m41s
+[heartbeat] distill 58.5% stage B step 58/122 micro 7/32 elapsed 2600s ETA 30m44s
+[heartbeat] distill 58.5% stage B step 58/122 micro 13/32 elapsed 2605s ETA 30m48s
+[heartbeat] distill 58.5% stage B step 58/122 micro 18/32 elapsed 2610s ETA 30m51s
+[heartbeat] distill 58.5% stage B step 58/122 micro 24/32 elapsed 2615s ETA 30m55s
+[heartbeat] distill 58.5% stage B step 58/122 micro 30/32 elapsed 2620s ETA 30m58s
+[heartbeat] distill 58.8% stage B step 59/122 micro 3/32 elapsed 2625s ETA 30m37s
+[heartbeat] distill 58.8% stage B step 59/122 micro 8/32 elapsed 2630s ETA 30m41s
+[heartbeat] distill 58.8% stage B step 59/122 micro 14/32 elapsed 2635s ETA 30m44s
+[heartbeat] distill 58.8% stage B step 59/122 micro 20/32 elapsed 2640s ETA 30m48s
+[heartbeat] distill 58.8% stage B step 59/122 micro 26/32 elapsed 2645s ETA 30m51s
+[heartbeat] distill 58.8% stage B step 59/122 micro 32/32 elapsed 2650s ETA 30m55s
+[heartbeat] distill 59.2% stage B step 60/122 micro 4/32 elapsed 2655s ETA 30m33s
+[heartbeat] distill 59.2% stage B step 60/122 micro 10/32 elapsed 2660s ETA 30m37s
+[heartbeat] distill 59.2% stage B step 60/122 micro 16/32 elapsed 2665s ETA 30m40s
+[heartbeat] distill 59.2% stage B step 60/122 micro 21/32 elapsed 2670s ETA 30m43s
+[heartbeat] distill 59.2% stage B step 60/122 micro 27/32 elapsed 2675s ETA 30m47s
+[heartbeat] distill 59.2% stage B step 60/122 micro 32/32 elapsed 2680s ETA 30m50s
+stage B step 60/122 global 182/306 loss 1.3141e-01 tok/s 1147 lr feature_maps=7.13e-05 mixer=7.13e-05 backbone=1.00e-05
+[heartbeat] validate 0.4% blocks 1/242 elapsed 0s ETA 0m00s
+[heartbeat] distill 59.5% stage B step 60/122 elapsed 2685s ETA 30m29s
+[heartbeat] validate 12.8% blocks 31/242 elapsed 5s ETA 0m34s
+[heartbeat] distill 59.5% stage B step 60/122 elapsed 2690s ETA 30m32s
+[heartbeat] validate 25.6% blocks 62/242 elapsed 10s ETA 0m29s
+[heartbeat] distill 59.5% stage B step 60/122 elapsed 2695s ETA 30m36s
+[heartbeat] validate 38.4% blocks 93/242 elapsed 15s ETA 0m24s
+[heartbeat] distill 59.5% stage B step 60/122 elapsed 2700s ETA 30m39s
+[heartbeat] validate 51.2% blocks 124/242 elapsed 20s ETA 0m19s
+[heartbeat] distill 59.5% stage B step 60/122 elapsed 2705s ETA 30m43s
+[heartbeat] validate 64.0% blocks 155/242 elapsed 25s ETA 0m14s
+[heartbeat] distill 59.5% stage B step 60/122 elapsed 2710s ETA 30m46s
+[heartbeat] validate 76.9% blocks 186/242 elapsed 30s ETA 0m09s
+[heartbeat] distill 59.5% stage B step 60/122 elapsed 2715s ETA 30m49s
+[heartbeat] validate 89.7% blocks 217/242 elapsed 35s ETA 0m04s
+[heartbeat] distill 59.5% stage B step 60/122 elapsed 2720s ETA 30m53s
+[heartbeat] validate 100.0% blocks 242/242 elapsed 40s ETA 0m00s
+stage B step 60 val nll 3.1613 ppl 23.6004 kl 1.4382e-01 tokens 247566
+[heartbeat] distill 59.5% stage B step 61/122 micro 4/32 elapsed 2725s ETA 30m56s
+[heartbeat] distill 59.5% stage B step 61/122 micro 10/32 elapsed 2730s ETA 31m00s
+[heartbeat] distill 59.5% stage B step 61/122 micro 16/32 elapsed 2735s ETA 31m03s
+[heartbeat] distill 59.5% stage B step 61/122 micro 22/32 elapsed 2740s ETA 31m06s
+[heartbeat] distill 59.5% stage B step 61/122 micro 28/32 elapsed 2745s ETA 31m10s
+[heartbeat] distill 59.8% stage B step 62/122 micro 1/32 elapsed 2750s ETA 30m48s
+[heartbeat] distill 59.8% stage B step 62/122 micro 6/32 elapsed 2755s ETA 30m51s
+[heartbeat] distill 59.8% stage B step 62/122 micro 12/32 elapsed 2760s ETA 30m55s
+[heartbeat] distill 59.8% stage B step 62/122 micro 18/32 elapsed 2765s ETA 30m58s
+[heartbeat] distill 59.8% stage B step 62/122 micro 24/32 elapsed 2770s ETA 31m01s
+[heartbeat] distill 59.8% stage B step 62/122 micro 30/32 elapsed 2775s ETA 31m05s
+[heartbeat] distill 60.1% stage B step 63/122 micro 3/32 elapsed 2780s ETA 30m43s
+[heartbeat] distill 60.1% stage B step 63/122 micro 9/32 elapsed 2785s ETA 30m46s
+[heartbeat] distill 60.1% stage B step 63/122 micro 15/32 elapsed 2790s ETA 30m49s
+[heartbeat] distill 60.1% stage B step 63/122 micro 21/32 elapsed 2795s ETA 30m53s
+[heartbeat] distill 60.1% stage B step 63/122 micro 26/32 elapsed 2800s ETA 30m56s
+[heartbeat] distill 60.1% stage B step 63/122 micro 32/32 elapsed 2805s ETA 30m59s
+[heartbeat] distill 60.5% stage B step 64/122 micro 5/32 elapsed 2810s ETA 30m37s
+[heartbeat] distill 60.5% stage B step 64/122 micro 11/32 elapsed 2815s ETA 30m41s
+[heartbeat] distill 60.5% stage B step 64/122 micro 17/32 elapsed 2820s ETA 30m44s
+[heartbeat] distill 60.5% stage B step 64/122 micro 23/32 elapsed 2825s ETA 30m47s
+[heartbeat] distill 60.5% stage B step 64/122 micro 29/32 elapsed 2830s ETA 30m51s
+[heartbeat] distill 60.8% stage B step 65/122 micro 1/32 elapsed 2835s ETA 30m29s
+[heartbeat] distill 60.8% stage B step 65/122 micro 6/32 elapsed 2840s ETA 30m32s
+[heartbeat] distill 60.8% stage B step 65/122 micro 12/32 elapsed 2845s ETA 30m35s
+[heartbeat] distill 60.8% stage B step 65/122 micro 18/32 elapsed 2850s ETA 30m38s
+[heartbeat] distill 60.8% stage B step 65/122 micro 24/32 elapsed 2855s ETA 30m41s
+[heartbeat] distill 60.8% stage B step 65/122 micro 30/32 elapsed 2860s ETA 30m45s
+[heartbeat] distill 61.1% stage B step 66/122 micro 2/32 elapsed 2865s ETA 30m23s
+[heartbeat] distill 61.1% stage B step 66/122 micro 8/32 elapsed 2870s ETA 30m26s
+[heartbeat] distill 61.1% stage B step 66/122 micro 14/32 elapsed 2875s ETA 30m29s
+[heartbeat] distill 61.1% stage B step 66/122 micro 20/32 elapsed 2880s ETA 30m32s
+[heartbeat] distill 61.1% stage B step 66/122 micro 26/32 elapsed 2885s ETA 30m35s
+[heartbeat] distill 61.1% stage B step 66/122 micro 32/32 elapsed 2890s ETA 30m39s
+[heartbeat] distill 61.4% stage B step 67/122 micro 5/32 elapsed 2895s ETA 30m17s
+[heartbeat] distill 61.4% stage B step 67/122 micro 11/32 elapsed 2900s ETA 30m20s
+[heartbeat] distill 61.4% stage B step 67/122 micro 17/32 elapsed 2905s ETA 30m23s
+[heartbeat] distill 61.4% stage B step 67/122 micro 22/32 elapsed 2910s ETA 30m26s
+[heartbeat] distill 61.4% stage B step 67/122 micro 28/32 elapsed 2915s ETA 30m29s
+[heartbeat] distill 61.8% stage B step 68/122 micro 1/32 elapsed 2920s ETA 30m07s
+[heartbeat] distill 61.8% stage B step 68/122 micro 7/32 elapsed 2925s ETA 30m10s
+[heartbeat] distill 61.8% stage B step 68/122 micro 13/32 elapsed 2930s ETA 30m13s
+[heartbeat] distill 61.8% stage B step 68/122 micro 19/32 elapsed 2935s ETA 30m16s
+[heartbeat] distill 61.8% stage B step 68/122 micro 25/32 elapsed 2940s ETA 30m20s
+[heartbeat] distill 61.8% stage B step 68/122 micro 31/32 elapsed 2945s ETA 30m23s
+[heartbeat] distill 62.1% stage B step 69/122 micro 3/32 elapsed 2950s ETA 30m01s
+[heartbeat] distill 62.1% stage B step 69/122 micro 8/32 elapsed 2955s ETA 30m04s
+[heartbeat] distill 62.1% stage B step 69/122 micro 14/32 elapsed 2960s ETA 30m07s
+[heartbeat] distill 62.1% stage B step 69/122 micro 20/32 elapsed 2965s ETA 30m10s
+[heartbeat] distill 62.1% stage B step 69/122 micro 26/32 elapsed 2970s ETA 30m13s
+[heartbeat] distill 62.1% stage B step 69/122 micro 32/32 elapsed 2975s ETA 30m16s
+[heartbeat] distill 62.4% stage B step 70/122 micro 5/32 elapsed 2980s ETA 29m54s
+[heartbeat] distill 62.4% stage B step 70/122 micro 11/32 elapsed 2985s ETA 29m57s
+[heartbeat] distill 62.4% stage B step 70/122 micro 17/32 elapsed 2990s ETA 30m00s
+[heartbeat] distill 62.4% stage B step 70/122 micro 23/32 elapsed 2995s ETA 30m03s
+[heartbeat] distill 62.4% stage B step 70/122 micro 29/32 elapsed 3000s ETA 30m06s
+stage B step 70/122 global 192/306 loss 1.3591e-01 tok/s 1161 lr feature_maps=5.78e-05 mixer=5.78e-05 backbone=1.00e-05
+[heartbeat] distill 62.7% stage B step 71/122 micro 1/32 elapsed 3005s ETA 29m44s
+[heartbeat] distill 62.7% stage B step 71/122 micro 7/32 elapsed 3010s ETA 29m47s
+[heartbeat] distill 62.7% stage B step 71/122 micro 13/32 elapsed 3015s ETA 29m50s
+[heartbeat] distill 62.7% stage B step 71/122 micro 19/32 elapsed 3020s ETA 29m53s
+[heartbeat] distill 62.7% stage B step 71/122 micro 25/32 elapsed 3025s ETA 29m56s
+[heartbeat] distill 62.7% stage B step 71/122 micro 31/32 elapsed 3030s ETA 29m59s
+[heartbeat] distill 63.1% stage B step 72/122 micro 3/32 elapsed 3035s ETA 29m37s
+[heartbeat] distill 63.1% stage B step 72/122 micro 9/32 elapsed 3040s ETA 29m39s
+[heartbeat] distill 63.1% stage B step 72/122 micro 15/32 elapsed 3045s ETA 29m42s
+[heartbeat] distill 63.1% stage B step 72/122 micro 21/32 elapsed 3050s ETA 29m45s
+[heartbeat] distill 63.1% stage B step 72/122 micro 27/32 elapsed 3055s ETA 29m48s
+[heartbeat] distill 63.1% stage B step 72/122 micro 32/32 elapsed 3060s ETA 29m51s
+[heartbeat] distill 63.4% stage B step 73/122 micro 5/32 elapsed 3065s ETA 29m29s
+[heartbeat] distill 63.4% stage B step 73/122 micro 11/32 elapsed 3070s ETA 29m32s
+[heartbeat] distill 63.4% stage B step 73/122 micro 17/32 elapsed 3075s ETA 29m35s
+[heartbeat] distill 63.4% stage B step 73/122 micro 22/32 elapsed 3080s ETA 29m38s
+[heartbeat] distill 63.4% stage B step 73/122 micro 28/32 elapsed 3085s ETA 29m41s
+[heartbeat] distill 63.7% stage B step 74/122 micro 1/32 elapsed 3090s ETA 29m18s
+[heartbeat] distill 63.7% stage B step 74/122 micro 7/32 elapsed 3095s ETA 29m21s
+[heartbeat] distill 63.7% stage B step 74/122 micro 13/32 elapsed 3100s ETA 29m24s
+[heartbeat] distill 63.7% stage B step 74/122 micro 19/32 elapsed 3105s ETA 29m27s
+[heartbeat] distill 63.7% stage B step 74/122 micro 25/32 elapsed 3110s ETA 29m30s
+[heartbeat] distill 63.7% stage B step 74/122 micro 31/32 elapsed 3115s ETA 29m33s
+[heartbeat] distill 64.1% stage B step 75/122 micro 3/32 elapsed 3120s ETA 29m11s
+[heartbeat] distill 64.1% stage B step 75/122 micro 9/32 elapsed 3125s ETA 29m13s
+[heartbeat] distill 64.1% stage B step 75/122 micro 15/32 elapsed 3130s ETA 29m16s
+[heartbeat] distill 64.1% stage B step 75/122 micro 21/32 elapsed 3135s ETA 29m19s
+[heartbeat] distill 64.1% stage B step 75/122 micro 27/32 elapsed 3140s ETA 29m22s
+[heartbeat] distill 64.1% stage B step 75/122 micro 32/32 elapsed 3145s ETA 29m25s
+[heartbeat] distill 64.4% stage B step 76/122 micro 5/32 elapsed 3150s ETA 29m02s
+[heartbeat] distill 64.4% stage B step 76/122 micro 11/32 elapsed 3155s ETA 29m05s
+[heartbeat] distill 64.4% stage B step 76/122 micro 17/32 elapsed 3160s ETA 29m08s
+[heartbeat] distill 64.4% stage B step 76/122 micro 23/32 elapsed 3165s ETA 29m11s
+[heartbeat] distill 64.4% stage B step 76/122 micro 29/32 elapsed 3170s ETA 29m14s
+[heartbeat] distill 64.7% stage B step 77/122 micro 1/32 elapsed 3175s ETA 28m51s
+[heartbeat] distill 64.7% stage B step 77/122 micro 7/32 elapsed 3180s ETA 28m54s
+[heartbeat] distill 64.7% stage B step 77/122 micro 13/32 elapsed 3185s ETA 28m57s
+[heartbeat] distill 64.7% stage B step 77/122 micro 19/32 elapsed 3190s ETA 29m00s
+[heartbeat] distill 64.7% stage B step 77/122 micro 25/32 elapsed 3195s ETA 29m02s
+[heartbeat] distill 64.7% stage B step 77/122 micro 31/32 elapsed 3200s ETA 29m05s
+[heartbeat] distill 65.0% stage B step 78/122 micro 3/32 elapsed 3205s ETA 28m43s
+[heartbeat] distill 65.0% stage B step 78/122 micro 9/32 elapsed 3210s ETA 28m46s
+[heartbeat] distill 65.0% stage B step 78/122 micro 15/32 elapsed 3215s ETA 28m48s
+[heartbeat] distill 65.0% stage B step 78/122 micro 21/32 elapsed 3220s ETA 28m51s
+[heartbeat] distill 65.0% stage B step 78/122 micro 27/32 elapsed 3225s ETA 28m54s
+[heartbeat] distill 65.0% stage B step 78/122 micro 32/32 elapsed 3230s ETA 28m56s
+[heartbeat] distill 65.4% stage B step 79/122 micro 5/32 elapsed 3235s ETA 28m34s
+[heartbeat] distill 65.4% stage B step 79/122 micro 11/32 elapsed 3240s ETA 28m37s
+[heartbeat] distill 65.4% stage B step 79/122 micro 17/32 elapsed 3245s ETA 28m39s
+[heartbeat] distill 65.4% stage B step 79/122 micro 23/32 elapsed 3250s ETA 28m42s
+[heartbeat] distill 65.4% stage B step 79/122 micro 29/32 elapsed 3255s ETA 28m45s
+[heartbeat] distill 65.7% stage B step 80/122 micro 2/32 elapsed 3260s ETA 28m23s
+[heartbeat] distill 65.7% stage B step 80/122 micro 7/32 elapsed 3265s ETA 28m25s
+[heartbeat] distill 65.7% stage B step 80/122 micro 13/32 elapsed 3270s ETA 28m28s
+[heartbeat] distill 65.7% stage B step 80/122 micro 19/32 elapsed 3275s ETA 28m30s
+[heartbeat] distill 65.7% stage B step 80/122 micro 25/32 elapsed 3280s ETA 28m33s
+[heartbeat] distill 65.7% stage B step 80/122 micro 31/32 elapsed 3285s ETA 28m36s
+stage B step 80/122 global 202/306 loss 1.1984e-01 tok/s 1159 lr feature_maps=4.40e-05 mixer=4.40e-05 backbone=1.00e-05
+[heartbeat] distill 66.0% stage B step 81/122 micro 4/32 elapsed 3290s ETA 28m13s
+[heartbeat] distill 66.0% stage B step 81/122 micro 9/32 elapsed 3295s ETA 28m16s
+[heartbeat] distill 66.0% stage B step 81/122 micro 15/32 elapsed 3300s ETA 28m19s
+[heartbeat] distill 66.0% stage B step 81/122 micro 21/32 elapsed 3305s ETA 28m21s
+[heartbeat] distill 66.0% stage B step 81/122 micro 27/32 elapsed 3310s ETA 28m24s
+[heartbeat] distill 66.0% stage B step 81/122 micro 32/32 elapsed 3315s ETA 28m26s
+[heartbeat] distill 66.3% stage B step 82/122 micro 5/32 elapsed 3320s ETA 28m04s
+[heartbeat] distill 66.3% stage B step 82/122 micro 11/32 elapsed 3325s ETA 28m07s
+[heartbeat] distill 66.3% stage B step 82/122 micro 17/32 elapsed 3330s ETA 28m09s
+[heartbeat] distill 66.3% stage B step 82/122 micro 23/32 elapsed 3335s ETA 28m12s
+[heartbeat] distill 66.3% stage B step 82/122 micro 29/32 elapsed 3340s ETA 28m14s
+[heartbeat] distill 66.7% stage B step 83/122 micro 2/32 elapsed 3345s ETA 27m52s
+[heartbeat] distill 66.7% stage B step 83/122 micro 7/32 elapsed 3350s ETA 27m55s
+[heartbeat] distill 66.7% stage B step 83/122 micro 13/32 elapsed 3355s ETA 27m57s
+[heartbeat] distill 66.7% stage B step 83/122 micro 19/32 elapsed 3360s ETA 28m00s
+[heartbeat] distill 66.7% stage B step 83/122 micro 25/32 elapsed 3365s ETA 28m02s
+[heartbeat] distill 66.7% stage B step 83/122 micro 31/32 elapsed 3370s ETA 28m05s
+[heartbeat] distill 67.0% stage B step 84/122 micro 4/32 elapsed 3375s ETA 27m42s
+[heartbeat] distill 67.0% stage B step 84/122 micro 9/32 elapsed 3380s ETA 27m45s
+[heartbeat] distill 67.0% stage B step 84/122 micro 15/32 elapsed 3385s ETA 27m47s
+[heartbeat] distill 67.0% stage B step 84/122 micro 21/32 elapsed 3390s ETA 27m50s
+[heartbeat] distill 67.0% stage B step 84/122 micro 27/32 elapsed 3395s ETA 27m52s
+[heartbeat] distill 67.0% stage B step 84/122 micro 32/32 elapsed 3400s ETA 27m55s
+[heartbeat] distill 67.3% stage B step 85/122 micro 6/32 elapsed 3405s ETA 27m32s
+[heartbeat] distill 67.3% stage B step 85/122 micro 12/32 elapsed 3410s ETA 27m35s
+[heartbeat] distill 67.3% stage B step 85/122 micro 18/32 elapsed 3415s ETA 27m37s
+[heartbeat] distill 67.3% stage B step 85/122 micro 24/32 elapsed 3420s ETA 27m40s
+[heartbeat] distill 67.3% stage B step 85/122 micro 30/32 elapsed 3425s ETA 27m42s
+[heartbeat] distill 67.6% stage B step 86/122 micro 2/32 elapsed 3430s ETA 27m20s
+[heartbeat] distill 67.6% stage B step 86/122 micro 7/32 elapsed 3435s ETA 27m22s
+[heartbeat] distill 67.6% stage B step 86/122 micro 13/32 elapsed 3440s ETA 27m25s
+[heartbeat] distill 67.6% stage B step 86/122 micro 19/32 elapsed 3445s ETA 27m27s
+[heartbeat] distill 67.6% stage B step 86/122 micro 25/32 elapsed 3450s ETA 27m30s
+[heartbeat] distill 67.6% stage B step 86/122 micro 31/32 elapsed 3455s ETA 27m32s
+[heartbeat] distill 68.0% stage B step 87/122 micro 4/32 elapsed 3460s ETA 27m10s
+[heartbeat] distill 68.0% stage B step 87/122 micro 10/32 elapsed 3465s ETA 27m12s
+[heartbeat] distill 68.0% stage B step 87/122 micro 16/32 elapsed 3470s ETA 27m14s
+[heartbeat] distill 68.0% stage B step 87/122 micro 22/32 elapsed 3475s ETA 27m17s
+[heartbeat] distill 68.0% stage B step 87/122 micro 28/32 elapsed 3480s ETA 27m19s
+[heartbeat] distill 68.0% stage B step 87/122 micro 32/32 elapsed 3485s ETA 27m22s
+[heartbeat] distill 68.3% stage B step 88/122 micro 6/32 elapsed 3490s ETA 26m59s
+[heartbeat] distill 68.3% stage B step 88/122 micro 12/32 elapsed 3495s ETA 27m02s
+[heartbeat] distill 68.3% stage B step 88/122 micro 18/32 elapsed 3500s ETA 27m04s
+[heartbeat] distill 68.3% stage B step 88/122 micro 24/32 elapsed 3505s ETA 27m06s
+[heartbeat] distill 68.3% stage B step 88/122 micro 30/32 elapsed 3510s ETA 27m09s
+[heartbeat] distill 68.6% stage B step 89/122 micro 2/32 elapsed 3515s ETA 26m46s
+[heartbeat] distill 68.6% stage B step 89/122 micro 8/32 elapsed 3520s ETA 26m49s
+[heartbeat] distill 68.6% stage B step 89/122 micro 14/32 elapsed 3525s ETA 26m51s
+[heartbeat] distill 68.6% stage B step 89/122 micro 20/32 elapsed 3530s ETA 26m53s
+[heartbeat] distill 68.6% stage B step 89/122 micro 26/32 elapsed 3535s ETA 26m56s
+[heartbeat] distill 68.6% stage B step 89/122 micro 32/32 elapsed 3540s ETA 26m58s
+[heartbeat] distill 69.0% stage B step 90/122 micro 4/32 elapsed 3545s ETA 26m36s
+[heartbeat] distill 69.0% stage B step 90/122 micro 10/32 elapsed 3550s ETA 26m38s
+[heartbeat] distill 69.0% stage B step 90/122 micro 16/32 elapsed 3555s ETA 26m40s
+[heartbeat] distill 69.0% stage B step 90/122 micro 22/32 elapsed 3560s ETA 26m42s
+[heartbeat] distill 69.0% stage B step 90/122 micro 27/32 elapsed 3565s ETA 26m45s
+[heartbeat] distill 69.0% stage B step 90/122 micro 32/32 elapsed 3570s ETA 26m47s
+stage B step 90/122 global 212/306 loss 1.3906e-01 tok/s 1158 lr feature_maps=3.13e-05 mixer=3.13e-05 backbone=1.00e-05
+[heartbeat] distill 69.3% stage B step 91/122 micro 6/32 elapsed 3575s ETA 26m25s
+[heartbeat] distill 69.3% stage B step 91/122 micro 12/32 elapsed 3580s ETA 26m27s
+[heartbeat] distill 69.3% stage B step 91/122 micro 18/32 elapsed 3585s ETA 26m29s
+[heartbeat] distill 69.3% stage B step 91/122 micro 24/32 elapsed 3590s ETA 26m31s
+[heartbeat] distill 69.3% stage B step 91/122 micro 30/32 elapsed 3595s ETA 26m34s
+[heartbeat] distill 69.6% stage B step 92/122 micro 2/32 elapsed 3600s ETA 26m11s
+[heartbeat] distill 69.6% stage B step 92/122 micro 8/32 elapsed 3605s ETA 26m14s
+[heartbeat] distill 69.6% stage B step 92/122 micro 14/32 elapsed 3610s ETA 26m16s
+[heartbeat] distill 69.6% stage B step 92/122 micro 20/32 elapsed 3615s ETA 26m18s
+[heartbeat] distill 69.6% stage B step 92/122 micro 26/32 elapsed 3620s ETA 26m20s
+[heartbeat] distill 69.6% stage B step 92/122 micro 32/32 elapsed 3625s ETA 26m22s
+[heartbeat] distill 69.9% stage B step 93/122 micro 4/32 elapsed 3630s ETA 26m00s
+[heartbeat] distill 69.9% stage B step 93/122 micro 10/32 elapsed 3635s ETA 26m02s
+[heartbeat] distill 69.9% stage B step 93/122 micro 16/32 elapsed 3640s ETA 26m04s
+[heartbeat] distill 69.9% stage B step 93/122 micro 22/32 elapsed 3645s ETA 26m07s
+[heartbeat] distill 69.9% stage B step 93/122 micro 28/32 elapsed 3650s ETA 26m09s
+[heartbeat] distill 69.9% stage B step 93/122 micro 32/32 elapsed 3655s ETA 26m11s
+[heartbeat] distill 70.3% stage B step 94/122 micro 6/32 elapsed 3660s ETA 25m49s
+[heartbeat] distill 70.3% stage B step 94/122 micro 12/32 elapsed 3665s ETA 25m51s
+[heartbeat] distill 70.3% stage B step 94/122 micro 18/32 elapsed 3670s ETA 25m53s
+[heartbeat] distill 70.3% stage B step 94/122 micro 24/32 elapsed 3675s ETA 25m55s
+[heartbeat] distill 70.3% stage B step 94/122 micro 30/32 elapsed 3680s ETA 25m57s
+[heartbeat] distill 70.6% stage B step 95/122 micro 2/32 elapsed 3685s ETA 25m35s
+[heartbeat] distill 70.6% stage B step 95/122 micro 8/32 elapsed 3690s ETA 25m37s
+[heartbeat] distill 70.6% stage B step 95/122 micro 14/32 elapsed 3695s ETA 25m39s
+[heartbeat] distill 70.6% stage B step 95/122 micro 20/32 elapsed 3700s ETA 25m41s
+[heartbeat] distill 70.6% stage B step 95/122 micro 26/32 elapsed 3705s ETA 25m43s
+[heartbeat] distill 70.6% stage B step 95/122 micro 32/32 elapsed 3710s ETA 25m45s
+[heartbeat] distill 70.9% stage B step 96/122 micro 4/32 elapsed 3715s ETA 25m23s
+[heartbeat] distill 70.9% stage B step 96/122 micro 10/32 elapsed 3720s ETA 25m25s
+[heartbeat] distill 70.9% stage B step 96/122 micro 16/32 elapsed 3725s ETA 25m27s
+[heartbeat] distill 70.9% stage B step 96/122 micro 22/32 elapsed 3730s ETA 25m29s
+[heartbeat] distill 70.9% stage B step 96/122 micro 28/32 elapsed 3735s ETA 25m31s
+[heartbeat] distill 71.2% stage B step 97/122 micro 1/32 elapsed 3740s ETA 25m09s
+[heartbeat] distill 71.2% stage B step 97/122 micro 7/32 elapsed 3745s ETA 25m11s
+[heartbeat] distill 71.2% stage B step 97/122 micro 12/32 elapsed 3750s ETA 25m13s
+[heartbeat] distill 71.2% stage B step 97/122 micro 18/32 elapsed 3755s ETA 25m15s
+[heartbeat] distill 71.2% stage B step 97/122 micro 24/32 elapsed 3760s ETA 25m17s
+[heartbeat] distill 71.2% stage B step 97/122 micro 30/32 elapsed 3765s ETA 25m19s
+[heartbeat] distill 71.6% stage B step 98/122 micro 2/32 elapsed 3770s ETA 24m57s
+[heartbeat] distill 71.6% stage B step 98/122 micro 7/32 elapsed 3775s ETA 24m59s
+[heartbeat] distill 71.6% stage B step 98/122 micro 13/32 elapsed 3780s ETA 25m01s
+[heartbeat] distill 71.6% stage B step 98/122 micro 19/32 elapsed 3785s ETA 25m03s
+[heartbeat] distill 71.6% stage B step 98/122 micro 25/32 elapsed 3790s ETA 25m05s
+[heartbeat] distill 71.6% stage B step 98/122 micro 31/32 elapsed 3795s ETA 25m07s
+[heartbeat] distill 71.9% stage B step 99/122 micro 3/32 elapsed 3800s ETA 24m45s
+[heartbeat] distill 71.9% stage B step 99/122 micro 9/32 elapsed 3805s ETA 24m47s
+[heartbeat] distill 71.9% stage B step 99/122 micro 15/32 elapsed 3810s ETA 24m49s
+[heartbeat] distill 71.9% stage B step 99/122 micro 21/32 elapsed 3815s ETA 24m51s
+[heartbeat] distill 71.9% stage B step 99/122 micro 27/32 elapsed 3820s ETA 24m53s
+[heartbeat] distill 71.9% stage B step 99/122 micro 32/32 elapsed 3825s ETA 24m55s
+[heartbeat] distill 72.2% stage B step 100/122 micro 5/32 elapsed 3830s ETA 24m33s
+[heartbeat] distill 72.2% stage B step 100/122 micro 11/32 elapsed 3835s ETA 24m35s
+[heartbeat] distill 72.2% stage B step 100/122 micro 17/32 elapsed 3840s ETA 24m36s
+[heartbeat] distill 72.2% stage B step 100/122 micro 23/32 elapsed 3845s ETA 24m38s
+[heartbeat] distill 72.2% stage B step 100/122 micro 28/32 elapsed 3850s ETA 24m40s
+stage B step 100/122 global 222/306 loss 1.2175e-01 tok/s 1152 lr feature_maps=2.08e-05 mixer=2.08e-05 backbone=1.00e-05
+[heartbeat] distill 72.5% stage B step 101/122 micro 1/32 elapsed 3855s ETA 24m18s
+[heartbeat] distill 72.5% stage B step 101/122 micro 7/32 elapsed 3860s ETA 24m20s
+[heartbeat] distill 72.5% stage B step 101/122 micro 12/32 elapsed 3865s ETA 24m22s
+[heartbeat] distill 72.5% stage B step 101/122 micro 18/32 elapsed 3870s ETA 24m24s
+[heartbeat] distill 72.5% stage B step 101/122 micro 24/32 elapsed 3875s ETA 24m26s
+[heartbeat] distill 72.5% stage B step 101/122 micro 30/32 elapsed 3880s ETA 24m28s
+[heartbeat] distill 72.9% stage B step 102/122 micro 2/32 elapsed 3885s ETA 24m06s
+[heartbeat] distill 72.9% stage B step 102/122 micro 8/32 elapsed 3890s ETA 24m07s
+[heartbeat] distill 72.9% stage B step 102/122 micro 14/32 elapsed 3895s ETA 24m09s
+[heartbeat] distill 72.9% stage B step 102/122 micro 19/32 elapsed 3900s ETA 24m11s
+[heartbeat] distill 72.9% stage B step 102/122 micro 25/32 elapsed 3905s ETA 24m13s
+[heartbeat] distill 72.9% stage B step 102/122 micro 31/32 elapsed 3910s ETA 24m15s
+[heartbeat] distill 73.2% stage B step 103/122 micro 3/32 elapsed 3915s ETA 23m53s
+[heartbeat] distill 73.2% stage B step 103/122 micro 9/32 elapsed 3920s ETA 23m55s
+[heartbeat] distill 73.2% stage B step 103/122 micro 15/32 elapsed 3925s ETA 23m56s
+[heartbeat] distill 73.2% stage B step 103/122 micro 21/32 elapsed 3930s ETA 23m58s
+[heartbeat] distill 73.2% stage B step 103/122 micro 27/32 elapsed 3935s ETA 24m00s
+[heartbeat] distill 73.2% stage B step 103/122 micro 32/32 elapsed 3940s ETA 24m02s
+[heartbeat] distill 73.5% stage B step 104/122 micro 4/32 elapsed 3945s ETA 23m40s
+[heartbeat] distill 73.5% stage B step 104/122 micro 10/32 elapsed 3950s ETA 23m42s
+[heartbeat] distill 73.5% stage B step 104/122 micro 16/32 elapsed 3955s ETA 23m43s
+[heartbeat] distill 73.5% stage B step 104/122 micro 22/32 elapsed 3960s ETA 23m45s
+[heartbeat] distill 73.5% stage B step 104/122 micro 28/32 elapsed 3965s ETA 23m47s
+[heartbeat] distill 73.9% stage B step 105/122 micro 1/32 elapsed 3970s ETA 23m25s
+[heartbeat] distill 73.9% stage B step 105/122 micro 6/32 elapsed 3975s ETA 23m27s
+[heartbeat] distill 73.9% stage B step 105/122 micro 12/32 elapsed 3980s ETA 23m28s
+[heartbeat] distill 73.9% stage B step 105/122 micro 18/32 elapsed 3985s ETA 23m30s
+[heartbeat] distill 73.9% stage B step 105/122 micro 24/32 elapsed 3990s ETA 23m32s
+[heartbeat] distill 73.9% stage B step 105/122 micro 30/32 elapsed 3995s ETA 23m34s
+[heartbeat] distill 74.2% stage B step 106/122 micro 2/32 elapsed 4000s ETA 23m12s
+[heartbeat] distill 74.2% stage B step 106/122 micro 8/32 elapsed 4005s ETA 23m13s
+[heartbeat] distill 74.2% stage B step 106/122 micro 14/32 elapsed 4010s ETA 23m15s
+[heartbeat] distill 74.2% stage B step 106/122 micro 20/32 elapsed 4015s ETA 23m17s
+[heartbeat] distill 74.2% stage B step 106/122 micro 26/32 elapsed 4020s ETA 23m19s
+[heartbeat] distill 74.2% stage B step 106/122 micro 32/32 elapsed 4025s ETA 23m20s
+[heartbeat] distill 74.5% stage B step 107/122 micro 4/32 elapsed 4030s ETA 22m58s
+[heartbeat] distill 74.5% stage B step 107/122 micro 9/32 elapsed 4035s ETA 23m00s
+[heartbeat] distill 74.5% stage B step 107/122 micro 15/32 elapsed 4040s ETA 23m02s
+[heartbeat] distill 74.5% stage B step 107/122 micro 21/32 elapsed 4045s ETA 23m03s
+[heartbeat] distill 74.5% stage B step 107/122 micro 27/32 elapsed 4050s ETA 23m05s
+[heartbeat] distill 74.5% stage B step 107/122 micro 32/32 elapsed 4055s ETA 23m07s
+[heartbeat] distill 74.8% stage B step 108/122 micro 6/32 elapsed 4060s ETA 22m45s
+[heartbeat] distill 74.8% stage B step 108/122 micro 11/32 elapsed 4065s ETA 22m46s
+[heartbeat] distill 74.8% stage B step 108/122 micro 17/32 elapsed 4070s ETA 22m48s
+[heartbeat] distill 74.8% stage B step 108/122 micro 23/32 elapsed 4075s ETA 22m50s
+[heartbeat] distill 74.8% stage B step 108/122 micro 29/32 elapsed 4080s ETA 22m51s
+[heartbeat] distill 75.2% stage B step 109/122 micro 2/32 elapsed 4085s ETA 22m29s
+[heartbeat] distill 75.2% stage B step 109/122 micro 8/32 elapsed 4090s ETA 22m31s
+[heartbeat] distill 75.2% stage B step 109/122 micro 13/32 elapsed 4095s ETA 22m33s
+[heartbeat] distill 75.2% stage B step 109/122 micro 19/32 elapsed 4100s ETA 22m34s
+[heartbeat] distill 75.2% stage B step 109/122 micro 25/32 elapsed 4105s ETA 22m36s
+[heartbeat] distill 75.2% stage B step 109/122 micro 31/32 elapsed 4110s ETA 22m38s
+[heartbeat] distill 75.5% stage B step 110/122 micro 3/32 elapsed 4115s ETA 22m16s
+[heartbeat] distill 75.5% stage B step 110/122 micro 9/32 elapsed 4120s ETA 22m17s
+[heartbeat] distill 75.5% stage B step 110/122 micro 15/32 elapsed 4125s ETA 22m19s
+[heartbeat] distill 75.5% stage B step 110/122 micro 21/32 elapsed 4130s ETA 22m20s
+[heartbeat] distill 75.5% stage B step 110/122 micro 27/32 elapsed 4135s ETA 22m22s
+[heartbeat] distill 75.5% stage B step 110/122 micro 32/32 elapsed 4140s ETA 22m24s
+stage B step 110/122 global 232/306 loss 1.3884e-01 tok/s 1144 lr feature_maps=1.36e-05 mixer=1.36e-05 backbone=1.00e-05
+[heartbeat] distill 75.8% stage B step 111/122 micro 4/32 elapsed 4145s ETA 22m02s
+[heartbeat] distill 75.8% stage B step 111/122 micro 10/32 elapsed 4150s ETA 22m03s
+[heartbeat] distill 75.8% stage B step 111/122 micro 16/32 elapsed 4155s ETA 22m05s
+[heartbeat] distill 75.8% stage B step 111/122 micro 22/32 elapsed 4160s ETA 22m06s
+[heartbeat] distill 75.8% stage B step 111/122 micro 28/32 elapsed 4165s ETA 22m08s
+[heartbeat] distill 75.8% stage B step 111/122 micro 32/32 elapsed 4170s ETA 22m10s
+[heartbeat] distill 76.1% stage B step 112/122 micro 6/32 elapsed 4175s ETA 21m48s
+[heartbeat] distill 76.1% stage B step 112/122 micro 12/32 elapsed 4180s ETA 21m49s
+[heartbeat] distill 76.1% stage B step 112/122 micro 18/32 elapsed 4185s ETA 21m51s
+[heartbeat] distill 76.1% stage B step 112/122 micro 24/32 elapsed 4190s ETA 21m52s
+[heartbeat] distill 76.1% stage B step 112/122 micro 29/32 elapsed 4195s ETA 21m54s
+[heartbeat] distill 76.5% stage B step 113/122 micro 2/32 elapsed 4200s ETA 21m32s
+[heartbeat] distill 76.5% stage B step 113/122 micro 8/32 elapsed 4205s ETA 21m33s
+[heartbeat] distill 76.5% stage B step 113/122 micro 14/32 elapsed 4210s ETA 21m35s
+[heartbeat] distill 76.5% stage B step 113/122 micro 19/32 elapsed 4215s ETA 21m36s
+[heartbeat] distill 76.5% stage B step 113/122 micro 25/32 elapsed 4220s ETA 21m38s
+[heartbeat] distill 76.5% stage B step 113/122 micro 31/32 elapsed 4225s ETA 21m40s
+[heartbeat] distill 76.8% stage B step 114/122 micro 4/32 elapsed 4230s ETA 21m18s
+[heartbeat] distill 76.8% stage B step 114/122 micro 9/32 elapsed 4235s ETA 21m19s
+[heartbeat] distill 76.8% stage B step 114/122 micro 15/32 elapsed 4240s ETA 21m21s
+[heartbeat] distill 76.8% stage B step 114/122 micro 21/32 elapsed 4245s ETA 21m22s
+[heartbeat] distill 76.8% stage B step 114/122 micro 27/32 elapsed 4250s ETA 21m24s
+[heartbeat] distill 76.8% stage B step 114/122 micro 32/32 elapsed 4255s ETA 21m25s
+[heartbeat] distill 77.1% stage B step 115/122 micro 4/32 elapsed 4260s ETA 21m03s
+[heartbeat] distill 77.1% stage B step 115/122 micro 10/32 elapsed 4265s ETA 21m05s
+[heartbeat] distill 77.1% stage B step 115/122 micro 16/32 elapsed 4270s ETA 21m06s
+[heartbeat] distill 77.1% stage B step 115/122 micro 22/32 elapsed 4275s ETA 21m08s
+[heartbeat] distill 77.1% stage B step 115/122 micro 27/32 elapsed 4280s ETA 21m09s
+[heartbeat] distill 77.1% stage B step 115/122 micro 32/32 elapsed 4285s ETA 21m11s
+[heartbeat] distill 77.5% stage B step 116/122 micro 6/32 elapsed 4290s ETA 20m49s
+[heartbeat] distill 77.5% stage B step 116/122 micro 11/32 elapsed 4295s ETA 20m50s
+[heartbeat] distill 77.5% stage B step 116/122 micro 17/32 elapsed 4300s ETA 20m51s
+[heartbeat] distill 77.5% stage B step 116/122 micro 23/32 elapsed 4305s ETA 20m53s
+[heartbeat] distill 77.5% stage B step 116/122 micro 29/32 elapsed 4310s ETA 20m54s
+[heartbeat] distill 77.8% stage B step 117/122 micro 1/32 elapsed 4315s ETA 20m32s
+[heartbeat] distill 77.8% stage B step 117/122 micro 7/32 elapsed 4320s ETA 20m34s
+[heartbeat] distill 77.8% stage B step 117/122 micro 13/32 elapsed 4325s ETA 20m35s
+[heartbeat] distill 77.8% stage B step 117/122 micro 18/32 elapsed 4330s ETA 20m37s
+[heartbeat] distill 77.8% stage B step 117/122 micro 24/32 elapsed 4335s ETA 20m38s
+[heartbeat] distill 77.8% stage B step 117/122 micro 30/32 elapsed 4340s ETA 20m40s
+[heartbeat] distill 78.1% stage B step 118/122 micro 2/32 elapsed 4345s ETA 20m18s
+[heartbeat] distill 78.1% stage B step 118/122 micro 8/32 elapsed 4350s ETA 20m19s
+[heartbeat] distill 78.1% stage B step 118/122 micro 14/32 elapsed 4355s ETA 20m20s
+[heartbeat] distill 78.1% stage B step 118/122 micro 20/32 elapsed 4360s ETA 20m22s
+[heartbeat] distill 78.1% stage B step 118/122 micro 25/32 elapsed 4365s ETA 20m23s
+[heartbeat] distill 78.1% stage B step 118/122 micro 31/32 elapsed 4370s ETA 20m25s
+[heartbeat] distill 78.4% stage B step 119/122 micro 3/32 elapsed 4375s ETA 20m03s
+[heartbeat] distill 78.4% stage B step 119/122 micro 9/32 elapsed 4380s ETA 20m04s
+[heartbeat] distill 78.4% stage B step 119/122 micro 15/32 elapsed 4385s ETA 20m05s
+[heartbeat] distill 78.4% stage B step 119/122 micro 20/32 elapsed 4390s ETA 20m07s
+[heartbeat] distill 78.4% stage B step 119/122 micro 26/32 elapsed 4395s ETA 20m08s
+[heartbeat] distill 78.4% stage B step 119/122 micro 32/32 elapsed 4400s ETA 20m10s
+[heartbeat] distill 78.8% stage B step 120/122 micro 4/32 elapsed 4405s ETA 19m48s
+[heartbeat] distill 78.8% stage B step 120/122 micro 10/32 elapsed 4410s ETA 19m49s
+[heartbeat] distill 78.8% stage B step 120/122 micro 16/32 elapsed 4415s ETA 19m50s
+[heartbeat] distill 78.8% stage B step 120/122 micro 22/32 elapsed 4420s ETA 19m52s
+[heartbeat] distill 78.8% stage B step 120/122 micro 27/32 elapsed 4425s ETA 19m53s
+[heartbeat] distill 78.8% stage B step 120/122 micro 32/32 elapsed 4430s ETA 19m54s
+stage B step 120/122 global 242/306 loss 1.3214e-01 tok/s 1133 lr feature_maps=1.02e-05 mixer=1.02e-05 backbone=1.00e-05
+[heartbeat] validate 0.4% blocks 1/242 elapsed 0s ETA 0m00s
+[heartbeat] distill 79.1% stage B step 120/122 elapsed 4435s ETA 19m32s
+[heartbeat] validate 12.8% blocks 31/242 elapsed 5s ETA 0m34s
+[heartbeat] distill 79.1% stage B step 120/122 elapsed 4440s ETA 19m34s
+[heartbeat] validate 25.6% blocks 62/242 elapsed 10s ETA 0m29s
+[heartbeat] distill 79.1% stage B step 120/122 elapsed 4445s ETA 19m35s
+[heartbeat] validate 38.4% blocks 93/242 elapsed 15s ETA 0m24s
+[heartbeat] distill 79.1% stage B step 120/122 elapsed 4450s ETA 19m36s
+[heartbeat] validate 51.2% blocks 124/242 elapsed 20s ETA 0m19s
+[heartbeat] distill 79.1% stage B step 120/122 elapsed 4455s ETA 19m38s
+[heartbeat] validate 64.0% blocks 155/242 elapsed 25s ETA 0m14s
+[heartbeat] distill 79.1% stage B step 120/122 elapsed 4460s ETA 19m39s
+[heartbeat] validate 76.9% blocks 186/242 elapsed 30s ETA 0m09s
+[heartbeat] distill 79.1% stage B step 120/122 elapsed 4465s ETA 19m40s
+[heartbeat] validate 89.7% blocks 217/242 elapsed 35s ETA 0m04s
+[heartbeat] distill 79.1% stage B step 120/122 elapsed 4470s ETA 19m42s
+[heartbeat] validate 100.0% blocks 242/242 elapsed 40s ETA 0m00s
+stage B step 120 val nll 3.1550 ppl 23.4532 kl 1.3890e-01 tokens 247566
+[heartbeat] distill 79.1% stage B step 121/122 micro 5/32 elapsed 4475s ETA 19m43s
+[heartbeat] distill 79.1% stage B step 121/122 micro 11/32 elapsed 4480s ETA 19m44s
+[heartbeat] distill 79.1% stage B step 121/122 micro 17/32 elapsed 4485s ETA 19m46s
+[heartbeat] distill 79.1% stage B step 121/122 micro 23/32 elapsed 4490s ETA 19m47s
+[heartbeat] distill 79.1% stage B step 121/122 micro 29/32 elapsed 4495s ETA 19m48s
+[heartbeat] distill 79.4% stage B step 122/122 micro 1/32 elapsed 4500s ETA 19m26s
+[heartbeat] distill 79.4% stage B step 122/122 micro 7/32 elapsed 4505s ETA 19m27s
+[heartbeat] distill 79.4% stage B step 122/122 micro 13/32 elapsed 4510s ETA 19m29s
+[heartbeat] distill 79.4% stage B step 122/122 micro 19/32 elapsed 4515s ETA 19m30s
+[heartbeat] distill 79.4% stage B step 122/122 micro 25/32 elapsed 4520s ETA 19m31s
+[heartbeat] distill 79.4% stage B step 122/122 micro 31/32 elapsed 4525s ETA 19m33s
+stage B step 122/122 global 244/306 loss 1.1633e-01 tok/s 1152 lr feature_maps=1.00e-05 mixer=1.00e-05 backbone=1.00e-05
+[heartbeat] validate 0.4% blocks 1/242 elapsed 0s ETA 0m00s
+[heartbeat] distill 79.7% stage B step 122/122 elapsed 4530s ETA 19m11s
+[heartbeat] validate 12.8% blocks 31/242 elapsed 5s ETA 0m34s
+[heartbeat] distill 79.7% stage B step 122/122 elapsed 4535s ETA 19m12s
+[heartbeat] validate 25.6% blocks 62/242 elapsed 10s ETA 0m29s
+[heartbeat] distill 79.7% stage B step 122/122 elapsed 4540s ETA 19m13s
+[heartbeat] validate 38.4% blocks 93/242 elapsed 15s ETA 0m24s
+[heartbeat] distill 79.7% stage B step 122/122 elapsed 4545s ETA 19m14s
+[heartbeat] validate 51.2% blocks 124/242 elapsed 20s ETA 0m19s
+[heartbeat] distill 79.7% stage B step 122/122 elapsed 4550s ETA 19m16s
+[heartbeat] validate 64.0% blocks 155/242 elapsed 25s ETA 0m14s
+[heartbeat] distill 79.7% stage B step 122/122 elapsed 4555s ETA 19m17s
+[heartbeat] validate 76.9% blocks 186/242 elapsed 30s ETA 0m09s
+[heartbeat] distill 79.7% stage B step 122/122 elapsed 4560s ETA 19m18s
+[heartbeat] validate 89.7% blocks 217/242 elapsed 35s ETA 0m04s
+[heartbeat] distill 79.7% stage B step 122/122 elapsed 4565s ETA 19m19s
+[heartbeat] validate 100.0% blocks 242/242 elapsed 40s ETA 0m00s
+stage B step 122 val nll 3.1549 ppl 23.4517 kl 1.3883e-01 tokens 247566
+stage B done: 122 steps this run, last loss 0.116333, max loss 0.194046, tok/s 1155.13, saved e1-hedgehog-w64-sink4-poc10m.stage-B.safetensors
+stage C (cross_entropy) steps 62, 32768 tokens per step, starting at step 0
+[heartbeat] distill 79.7% stage C step 1/62 micro 2/32 elapsed 4570s ETA 19m21s
+[heartbeat] distill 79.7% stage C step 1/62 micro 9/32 elapsed 4575s ETA 19m22s
+[heartbeat] distill 79.7% stage C step 1/62 micro 16/32 elapsed 4580s ETA 19m23s
+[heartbeat] distill 79.7% stage C step 1/62 micro 23/32 elapsed 4585s ETA 19m25s
+[heartbeat] distill 79.7% stage C step 1/62 micro 30/32 elapsed 4590s ETA 19m26s
+[heartbeat] distill 80.1% stage C step 2/62 micro 3/32 elapsed 4595s ETA 19m04s
+[heartbeat] distill 80.1% stage C step 2/62 micro 10/32 elapsed 4600s ETA 19m05s
+[heartbeat] distill 80.1% stage C step 2/62 micro 17/32 elapsed 4605s ETA 19m06s
+[heartbeat] distill 80.1% stage C step 2/62 micro 24/32 elapsed 4610s ETA 19m07s
+[heartbeat] distill 80.1% stage C step 2/62 micro 31/32 elapsed 4615s ETA 19m09s
+[heartbeat] distill 80.4% stage C step 3/62 micro 5/32 elapsed 4620s ETA 18m46s
+[heartbeat] distill 80.4% stage C step 3/62 micro 12/32 elapsed 4625s ETA 18m48s
+[heartbeat] distill 80.4% stage C step 3/62 micro 19/32 elapsed 4630s ETA 18m49s
+[heartbeat] distill 80.4% stage C step 3/62 micro 26/32 elapsed 4635s ETA 18m50s
+[heartbeat] distill 80.4% stage C step 3/62 micro 32/32 elapsed 4640s ETA 18m51s
+[heartbeat] distill 80.7% stage C step 4/62 micro 6/32 elapsed 4645s ETA 18m29s
+[heartbeat] distill 80.7% stage C step 4/62 micro 13/32 elapsed 4650s ETA 18m30s
+[heartbeat] distill 80.7% stage C step 4/62 micro 20/32 elapsed 4655s ETA 18m31s
+[heartbeat] distill 80.7% stage C step 4/62 micro 27/32 elapsed 4660s ETA 18m33s
+[heartbeat] distill 80.7% stage C step 4/62 micro 32/32 elapsed 4665s ETA 18m34s
+[heartbeat] distill 81.0% stage C step 5/62 micro 7/32 elapsed 4670s ETA 18m12s
+[heartbeat] distill 81.0% stage C step 5/62 micro 14/32 elapsed 4675s ETA 18m13s
+[heartbeat] distill 81.0% stage C step 5/62 micro 21/32 elapsed 4680s ETA 18m14s
+[heartbeat] distill 81.0% stage C step 5/62 micro 28/32 elapsed 4685s ETA 18m15s
+[heartbeat] distill 81.4% stage C step 6/62 micro 1/32 elapsed 4690s ETA 17m53s
+[heartbeat] distill 81.4% stage C step 6/62 micro 8/32 elapsed 4695s ETA 17m54s
+[heartbeat] distill 81.4% stage C step 6/62 micro 15/32 elapsed 4700s ETA 17m55s
+[heartbeat] distill 81.4% stage C step 6/62 micro 22/32 elapsed 4705s ETA 17m57s
+[heartbeat] distill 81.4% stage C step 6/62 micro 29/32 elapsed 4710s ETA 17m58s
+[heartbeat] distill 81.7% stage C step 7/62 micro 2/32 elapsed 4715s ETA 17m36s
+[heartbeat] distill 81.7% stage C step 7/62 micro 9/32 elapsed 4720s ETA 17m37s
+[heartbeat] distill 81.7% stage C step 7/62 micro 16/32 elapsed 4725s ETA 17m38s
+[heartbeat] distill 81.7% stage C step 7/62 micro 23/32 elapsed 4730s ETA 17m39s
+[heartbeat] distill 81.7% stage C step 7/62 micro 30/32 elapsed 4735s ETA 17m40s
+[heartbeat] distill 82.0% stage C step 8/62 micro 3/32 elapsed 4740s ETA 17m18s
+[heartbeat] distill 82.0% stage C step 8/62 micro 10/32 elapsed 4745s ETA 17m19s
+[heartbeat] distill 82.0% stage C step 8/62 micro 17/32 elapsed 4750s ETA 17m20s
+[heartbeat] distill 82.0% stage C step 8/62 micro 25/32 elapsed 4755s ETA 17m21s
+[heartbeat] distill 82.0% stage C step 8/62 micro 32/32 elapsed 4760s ETA 17m23s
+[heartbeat] distill 82.4% stage C step 9/62 micro 5/32 elapsed 4765s ETA 17m01s
+[heartbeat] distill 82.4% stage C step 9/62 micro 12/32 elapsed 4770s ETA 17m02s
+[heartbeat] distill 82.4% stage C step 9/62 micro 19/32 elapsed 4775s ETA 17m03s
+[heartbeat] distill 82.4% stage C step 9/62 micro 26/32 elapsed 4780s ETA 17m04s
+[heartbeat] distill 82.4% stage C step 9/62 micro 32/32 elapsed 4785s ETA 17m05s
+[heartbeat] distill 82.7% stage C step 10/62 micro 5/32 elapsed 4790s ETA 16m43s
+[heartbeat] distill 82.7% stage C step 10/62 micro 13/32 elapsed 4795s ETA 16m44s
+[heartbeat] distill 82.7% stage C step 10/62 micro 20/32 elapsed 4800s ETA 16m45s
+[heartbeat] distill 82.7% stage C step 10/62 micro 27/32 elapsed 4805s ETA 16m46s
+[heartbeat] distill 82.7% stage C step 10/62 micro 32/32 elapsed 4810s ETA 16m47s
+stage C step 10/62 global 254/306 loss 3.2656e+00 tok/s 1359 lr feature_maps=1.00e-04 mixer=1.00e-04 backbone=1.00e-05
+[heartbeat] distill 83.0% stage C step 11/62 micro 7/32 elapsed 4815s ETA 16m25s
+[heartbeat] distill 83.0% stage C step 11/62 micro 14/32 elapsed 4820s ETA 16m26s
+[heartbeat] distill 83.0% stage C step 11/62 micro 21/32 elapsed 4825s ETA 16m27s
+[heartbeat] distill 83.0% stage C step 11/62 micro 28/32 elapsed 4830s ETA 16m28s
+[heartbeat] distill 83.3% stage C step 12/62 micro 1/32 elapsed 4835s ETA 16m07s
+[heartbeat] distill 83.3% stage C step 12/62 micro 8/32 elapsed 4840s ETA 16m08s
+[heartbeat] distill 83.3% stage C step 12/62 micro 15/32 elapsed 4845s ETA 16m09s
+[heartbeat] distill 83.3% stage C step 12/62 micro 22/32 elapsed 4850s ETA 16m10s
+[heartbeat] distill 83.3% stage C step 12/62 micro 29/32 elapsed 4855s ETA 16m11s
+[heartbeat] distill 83.7% stage C step 13/62 micro 2/32 elapsed 4860s ETA 15m49s
+[heartbeat] distill 83.7% stage C step 13/62 micro 9/32 elapsed 4865s ETA 15m50s
+[heartbeat] distill 83.7% stage C step 13/62 micro 16/32 elapsed 4870s ETA 15m51s
+[heartbeat] distill 83.7% stage C step 13/62 micro 23/32 elapsed 4875s ETA 15m52s
+[heartbeat] distill 83.7% stage C step 13/62 micro 30/32 elapsed 4880s ETA 15m53s
+[heartbeat] distill 84.0% stage C step 14/62 micro 3/32 elapsed 4885s ETA 15m31s
+[heartbeat] distill 84.0% stage C step 14/62 micro 10/32 elapsed 4890s ETA 15m32s
+[heartbeat] distill 84.0% stage C step 14/62 micro 17/32 elapsed 4895s ETA 15m33s
+[heartbeat] distill 84.0% stage C step 14/62 micro 24/32 elapsed 4900s ETA 15m34s
+[heartbeat] distill 84.0% stage C step 14/62 micro 31/32 elapsed 4905s ETA 15m35s
+[heartbeat] distill 84.3% stage C step 15/62 micro 4/32 elapsed 4910s ETA 15m13s
+[heartbeat] distill 84.3% stage C step 15/62 micro 11/32 elapsed 4915s ETA 15m14s
+[heartbeat] distill 84.3% stage C step 15/62 micro 18/32 elapsed 4920s ETA 15m15s
+[heartbeat] distill 84.3% stage C step 15/62 micro 25/32 elapsed 4925s ETA 15m16s
+[heartbeat] distill 84.3% stage C step 15/62 micro 32/32 elapsed 4930s ETA 15m17s
+[heartbeat] distill 84.6% stage C step 16/62 micro 6/32 elapsed 4935s ETA 14m55s
+[heartbeat] distill 84.6% stage C step 16/62 micro 13/32 elapsed 4940s ETA 14m56s
+[heartbeat] distill 84.6% stage C step 16/62 micro 20/32 elapsed 4945s ETA 14m57s
+[heartbeat] distill 84.6% stage C step 16/62 micro 27/32 elapsed 4950s ETA 14m58s
+[heartbeat] distill 84.6% stage C step 16/62 micro 32/32 elapsed 4955s ETA 14m59s
+[heartbeat] distill 85.0% stage C step 17/62 micro 7/32 elapsed 4960s ETA 14m37s
+[heartbeat] distill 85.0% stage C step 17/62 micro 14/32 elapsed 4965s ETA 14m38s
+[heartbeat] distill 85.0% stage C step 17/62 micro 21/32 elapsed 4970s ETA 14m39s
+[heartbeat] distill 85.0% stage C step 17/62 micro 28/32 elapsed 4975s ETA 14m40s
+[heartbeat] distill 85.3% stage C step 18/62 micro 1/32 elapsed 4980s ETA 14m18s
+[heartbeat] distill 85.3% stage C step 18/62 micro 8/32 elapsed 4985s ETA 14m19s
+[heartbeat] distill 85.3% stage C step 18/62 micro 15/32 elapsed 4990s ETA 14m20s
+[heartbeat] distill 85.3% stage C step 18/62 micro 22/32 elapsed 4995s ETA 14m21s
+[heartbeat] distill 85.3% stage C step 18/62 micro 29/32 elapsed 5000s ETA 14m22s
+[heartbeat] distill 85.6% stage C step 19/62 micro 2/32 elapsed 5005s ETA 14m00s
+[heartbeat] distill 85.6% stage C step 19/62 micro 9/32 elapsed 5010s ETA 14m01s
+[heartbeat] distill 85.6% stage C step 19/62 micro 16/32 elapsed 5015s ETA 14m02s
+[heartbeat] distill 85.6% stage C step 19/62 micro 23/32 elapsed 5020s ETA 14m03s
+[heartbeat] distill 85.6% stage C step 19/62 micro 30/32 elapsed 5025s ETA 14m03s
+[heartbeat] distill 85.9% stage C step 20/62 micro 4/32 elapsed 5030s ETA 13m42s
+[heartbeat] distill 85.9% stage C step 20/62 micro 11/32 elapsed 5035s ETA 13m43s
+[heartbeat] distill 85.9% stage C step 20/62 micro 18/32 elapsed 5040s ETA 13m44s
+[heartbeat] distill 85.9% stage C step 20/62 micro 25/32 elapsed 5045s ETA 13m44s
+[heartbeat] distill 85.9% stage C step 20/62 micro 32/32 elapsed 5050s ETA 13m45s
+stage C step 20/62 global 264/306 loss 3.2152e+00 tok/s 1357 lr feature_maps=9.35e-05 mixer=9.35e-05 backbone=1.00e-05
+[heartbeat] distill 86.3% stage C step 21/62 micro 5/32 elapsed 5055s ETA 13m24s
+[heartbeat] distill 86.3% stage C step 21/62 micro 12/32 elapsed 5060s ETA 13m25s
+[heartbeat] distill 86.3% stage C step 21/62 micro 19/32 elapsed 5065s ETA 13m25s
+[heartbeat] distill 86.3% stage C step 21/62 micro 26/32 elapsed 5070s ETA 13m26s
+[heartbeat] distill 86.3% stage C step 21/62 micro 32/32 elapsed 5075s ETA 13m27s
+[heartbeat] distill 86.6% stage C step 22/62 micro 6/32 elapsed 5080s ETA 13m05s
+[heartbeat] distill 86.6% stage C step 22/62 micro 13/32 elapsed 5085s ETA 13m06s
+[heartbeat] distill 86.6% stage C step 22/62 micro 20/32 elapsed 5090s ETA 13m07s
+[heartbeat] distill 86.6% stage C step 22/62 micro 27/32 elapsed 5095s ETA 13m08s
+[heartbeat] distill 86.6% stage C step 22/62 micro 32/32 elapsed 5100s ETA 13m09s
+[heartbeat] distill 86.9% stage C step 23/62 micro 7/32 elapsed 5105s ETA 12m47s
+[heartbeat] distill 86.9% stage C step 23/62 micro 14/32 elapsed 5110s ETA 12m48s
+[heartbeat] distill 86.9% stage C step 23/62 micro 21/32 elapsed 5115s ETA 12m49s
+[heartbeat] distill 86.9% stage C step 23/62 micro 28/32 elapsed 5120s ETA 12m49s
+[heartbeat] distill 87.3% stage C step 24/62 micro 1/32 elapsed 5125s ETA 12m28s
+[heartbeat] distill 87.3% stage C step 24/62 micro 8/32 elapsed 5130s ETA 12m29s
+[heartbeat] distill 87.3% stage C step 24/62 micro 15/32 elapsed 5135s ETA 12m30s
+[heartbeat] distill 87.3% stage C step 24/62 micro 22/32 elapsed 5140s ETA 12m30s
+[heartbeat] distill 87.3% stage C step 24/62 micro 29/32 elapsed 5145s ETA 12m31s
+[heartbeat] distill 87.6% stage C step 25/62 micro 2/32 elapsed 5150s ETA 12m10s
+[heartbeat] distill 87.6% stage C step 25/62 micro 9/32 elapsed 5155s ETA 12m10s
+[heartbeat] distill 87.6% stage C step 25/62 micro 16/32 elapsed 5160s ETA 12m11s
+[heartbeat] distill 87.6% stage C step 25/62 micro 23/32 elapsed 5165s ETA 12m12s
+[heartbeat] distill 87.6% stage C step 25/62 micro 30/32 elapsed 5170s ETA 12m13s
+[heartbeat] distill 87.9% stage C step 26/62 micro 3/32 elapsed 5175s ETA 11m51s
+[heartbeat] distill 87.9% stage C step 26/62 micro 10/32 elapsed 5180s ETA 11m52s
+[heartbeat] distill 87.9% stage C step 26/62 micro 17/32 elapsed 5185s ETA 11m53s
+[heartbeat] distill 87.9% stage C step 26/62 micro 24/32 elapsed 5190s ETA 11m53s
+[heartbeat] distill 87.9% stage C step 26/62 micro 31/32 elapsed 5195s ETA 11m54s
+[heartbeat] distill 88.2% stage C step 27/62 micro 4/32 elapsed 5200s ETA 11m33s
+[heartbeat] distill 88.2% stage C step 27/62 micro 11/32 elapsed 5205s ETA 11m34s
+[heartbeat] distill 88.2% stage C step 27/62 micro 18/32 elapsed 5210s ETA 11m34s
+[heartbeat] distill 88.2% stage C step 27/62 micro 25/32 elapsed 5215s ETA 11m35s
+[heartbeat] distill 88.2% stage C step 27/62 micro 32/32 elapsed 5220s ETA 11m36s
+[heartbeat] distill 88.6% stage C step 28/62 micro 6/32 elapsed 5225s ETA 11m14s
+[heartbeat] distill 88.6% stage C step 28/62 micro 13/32 elapsed 5230s ETA 11m15s
+[heartbeat] distill 88.6% stage C step 28/62 micro 20/32 elapsed 5235s ETA 11m16s
+[heartbeat] distill 88.6% stage C step 28/62 micro 27/32 elapsed 5240s ETA 11m16s
+[heartbeat] distill 88.6% stage C step 28/62 micro 32/32 elapsed 5245s ETA 11m17s
+[heartbeat] distill 88.9% stage C step 29/62 micro 7/32 elapsed 5250s ETA 10m56s
+[heartbeat] distill 88.9% stage C step 29/62 micro 14/32 elapsed 5255s ETA 10m56s
+[heartbeat] distill 88.9% stage C step 29/62 micro 21/32 elapsed 5260s ETA 10m57s
+[heartbeat] distill 88.9% stage C step 29/62 micro 28/32 elapsed 5265s ETA 10m58s
+[heartbeat] distill 89.2% stage C step 30/62 micro 1/32 elapsed 5270s ETA 10m37s
+[heartbeat] distill 89.2% stage C step 30/62 micro 7/32 elapsed 5275s ETA 10m37s
+[heartbeat] distill 89.2% stage C step 30/62 micro 14/32 elapsed 5280s ETA 10m38s
+[heartbeat] distill 89.2% stage C step 30/62 micro 21/32 elapsed 5285s ETA 10m38s
+[heartbeat] distill 89.2% stage C step 30/62 micro 29/32 elapsed 5290s ETA 10m39s
+stage C step 30/62 global 274/306 loss 3.1668e+00 tok/s 1353 lr feature_maps=7.35e-05 mixer=7.35e-05 backbone=1.00e-05
+[heartbeat] distill 89.5% stage C step 31/62 micro 2/32 elapsed 5295s ETA 10m18s
+[heartbeat] distill 89.5% stage C step 31/62 micro 9/32 elapsed 5300s ETA 10m18s
+[heartbeat] distill 89.5% stage C step 31/62 micro 16/32 elapsed 5305s ETA 10m19s
+[heartbeat] distill 89.5% stage C step 31/62 micro 23/32 elapsed 5310s ETA 10m20s
+[heartbeat] distill 89.5% stage C step 31/62 micro 30/32 elapsed 5315s ETA 10m20s
+[heartbeat] distill 89.9% stage C step 32/62 micro 3/32 elapsed 5320s ETA 9m59s
+[heartbeat] distill 89.9% stage C step 32/62 micro 9/32 elapsed 5325s ETA 10m00s
+[heartbeat] distill 89.9% stage C step 32/62 micro 16/32 elapsed 5330s ETA 10m00s
+[heartbeat] distill 89.9% stage C step 32/62 micro 23/32 elapsed 5335s ETA 10m01s
+[heartbeat] distill 89.9% stage C step 32/62 micro 30/32 elapsed 5340s ETA 10m01s
+[heartbeat] distill 90.2% stage C step 33/62 micro 4/32 elapsed 5345s ETA 9m40s
+[heartbeat] distill 90.2% stage C step 33/62 micro 11/32 elapsed 5350s ETA 9m41s
+[heartbeat] distill 90.2% stage C step 33/62 micro 18/32 elapsed 5355s ETA 9m42s
+[heartbeat] distill 90.2% stage C step 33/62 micro 25/32 elapsed 5360s ETA 9m42s
+[heartbeat] distill 90.2% stage C step 33/62 micro 32/32 elapsed 5365s ETA 9m43s
+[heartbeat] distill 90.5% stage C step 34/62 micro 5/32 elapsed 5370s ETA 9m22s
+[heartbeat] distill 90.5% stage C step 34/62 micro 12/32 elapsed 5375s ETA 9m22s
+[heartbeat] distill 90.5% stage C step 34/62 micro 19/32 elapsed 5380s ETA 9m23s
+[heartbeat] distill 90.5% stage C step 34/62 micro 26/32 elapsed 5385s ETA 9m23s
+[heartbeat] distill 90.5% stage C step 34/62 micro 32/32 elapsed 5390s ETA 9m24s
+[heartbeat] distill 90.8% stage C step 35/62 micro 5/32 elapsed 5395s ETA 9m03s
+[heartbeat] distill 90.8% stage C step 35/62 micro 12/32 elapsed 5400s ETA 9m03s
+[heartbeat] distill 90.8% stage C step 35/62 micro 19/32 elapsed 5405s ETA 9m04s
+[heartbeat] distill 90.8% stage C step 35/62 micro 26/32 elapsed 5410s ETA 9m04s
+[heartbeat] distill 90.8% stage C step 35/62 micro 32/32 elapsed 5415s ETA 9m05s
+[heartbeat] distill 91.2% stage C step 36/62 micro 7/32 elapsed 5420s ETA 8m44s
+[heartbeat] distill 91.2% stage C step 36/62 micro 14/32 elapsed 5425s ETA 8m45s
+[heartbeat] distill 91.2% stage C step 36/62 micro 21/32 elapsed 5430s ETA 8m45s
+[heartbeat] distill 91.2% stage C step 36/62 micro 28/32 elapsed 5435s ETA 8m45s
+[heartbeat] distill 91.5% stage C step 37/62 micro 1/32 elapsed 5440s ETA 8m25s
+[heartbeat] distill 91.5% stage C step 37/62 micro 8/32 elapsed 5445s ETA 8m25s
+[heartbeat] distill 91.5% stage C step 37/62 micro 15/32 elapsed 5450s ETA 8m26s
+[heartbeat] distill 91.5% stage C step 37/62 micro 22/32 elapsed 5455s ETA 8m26s
+[heartbeat] distill 91.5% stage C step 37/62 micro 29/32 elapsed 5460s ETA 8m27s
+[heartbeat] distill 91.8% stage C step 38/62 micro 2/32 elapsed 5465s ETA 8m06s
+[heartbeat] distill 91.8% stage C step 38/62 micro 9/32 elapsed 5470s ETA 8m06s
+[heartbeat] distill 91.8% stage C step 38/62 micro 16/32 elapsed 5475s ETA 8m07s
+[heartbeat] distill 91.8% stage C step 38/62 micro 23/32 elapsed 5480s ETA 8m07s
+[heartbeat] distill 91.8% stage C step 38/62 micro 30/32 elapsed 5485s ETA 8m08s
+[heartbeat] distill 92.2% stage C step 39/62 micro 3/32 elapsed 5490s ETA 7m47s
+[heartbeat] distill 92.2% stage C step 39/62 micro 10/32 elapsed 5495s ETA 7m47s
+[heartbeat] distill 92.2% stage C step 39/62 micro 17/32 elapsed 5500s ETA 7m48s
+[heartbeat] distill 92.2% stage C step 39/62 micro 24/32 elapsed 5505s ETA 7m48s
+[heartbeat] distill 92.2% stage C step 39/62 micro 31/32 elapsed 5510s ETA 7m48s
+[heartbeat] distill 92.5% stage C step 40/62 micro 4/32 elapsed 5515s ETA 7m28s
+[heartbeat] distill 92.5% stage C step 40/62 micro 11/32 elapsed 5520s ETA 7m28s
+[heartbeat] distill 92.5% stage C step 40/62 micro 18/32 elapsed 5525s ETA 7m29s
+[heartbeat] distill 92.5% stage C step 40/62 micro 25/32 elapsed 5530s ETA 7m29s
+[heartbeat] distill 92.5% stage C step 40/62 micro 32/32 elapsed 5535s ETA 7m29s
+stage C step 40/62 global 284/306 loss 3.1745e+00 tok/s 1353 lr feature_maps=4.69e-05 mixer=4.69e-05 backbone=1.00e-05
+[heartbeat] distill 92.8% stage C step 41/62 micro 5/32 elapsed 5540s ETA 7m09s
+[heartbeat] distill 92.8% stage C step 41/62 micro 12/32 elapsed 5545s ETA 7m09s
+[heartbeat] distill 92.8% stage C step 41/62 micro 19/32 elapsed 5550s ETA 7m09s
+[heartbeat] distill 92.8% stage C step 41/62 micro 26/32 elapsed 5555s ETA 7m10s
+[heartbeat] distill 92.8% stage C step 41/62 micro 32/32 elapsed 5560s ETA 7m10s
+[heartbeat] distill 93.1% stage C step 42/62 micro 6/32 elapsed 5565s ETA 6m50s
+[heartbeat] distill 93.1% stage C step 42/62 micro 13/32 elapsed 5570s ETA 6m50s
+[heartbeat] distill 93.1% stage C step 42/62 micro 21/32 elapsed 5575s ETA 6m50s
+[heartbeat] distill 93.1% stage C step 42/62 micro 28/32 elapsed 5580s ETA 6m51s
+[heartbeat] distill 93.1% stage C step 42/62 micro 32/32 elapsed 5585s ETA 6m51s
+[heartbeat] distill 93.5% stage C step 43/62 micro 7/32 elapsed 5590s ETA 6m30s
+[heartbeat] distill 93.5% stage C step 43/62 micro 14/32 elapsed 5595s ETA 6m31s
+[heartbeat] distill 93.5% stage C step 43/62 micro 21/32 elapsed 5600s ETA 6m31s
+[heartbeat] distill 93.5% stage C step 43/62 micro 28/32 elapsed 5605s ETA 6m31s
+[heartbeat] distill 93.8% stage C step 44/62 micro 2/32 elapsed 5610s ETA 6m11s
+[heartbeat] distill 93.8% stage C step 44/62 micro 8/32 elapsed 5615s ETA 6m11s
+[heartbeat] distill 93.8% stage C step 44/62 micro 15/32 elapsed 5620s ETA 6m12s
+[heartbeat] distill 93.8% stage C step 44/62 micro 22/32 elapsed 5625s ETA 6m12s
+[heartbeat] distill 93.8% stage C step 44/62 micro 29/32 elapsed 5630s ETA 6m12s
+[heartbeat] distill 94.1% stage C step 45/62 micro 3/32 elapsed 5635s ETA 5m52s
+[heartbeat] distill 94.1% stage C step 45/62 micro 10/32 elapsed 5640s ETA 5m52s
+[heartbeat] distill 94.1% stage C step 45/62 micro 17/32 elapsed 5645s ETA 5m52s
+[heartbeat] distill 94.1% stage C step 45/62 micro 24/32 elapsed 5650s ETA 5m53s
+[heartbeat] distill 94.1% stage C step 45/62 micro 31/32 elapsed 5655s ETA 5m53s
+[heartbeat] distill 94.4% stage C step 46/62 micro 4/32 elapsed 5660s ETA 5m32s
+[heartbeat] distill 94.4% stage C step 46/62 micro 11/32 elapsed 5665s ETA 5m33s
+[heartbeat] distill 94.4% stage C step 46/62 micro 18/32 elapsed 5670s ETA 5m33s
+[heartbeat] distill 94.4% stage C step 46/62 micro 25/32 elapsed 5675s ETA 5m33s
+[heartbeat] distill 94.4% stage C step 46/62 micro 32/32 elapsed 5680s ETA 5m34s
+[heartbeat] distill 94.8% stage C step 47/62 micro 4/32 elapsed 5685s ETA 5m13s
+[heartbeat] distill 94.8% stage C step 47/62 micro 11/32 elapsed 5690s ETA 5m13s
+[heartbeat] distill 94.8% stage C step 47/62 micro 18/32 elapsed 5695s ETA 5m14s
+[heartbeat] distill 94.8% stage C step 47/62 micro 25/32 elapsed 5700s ETA 5m14s
+[heartbeat] distill 94.8% stage C step 47/62 micro 32/32 elapsed 5705s ETA 5m14s
+[heartbeat] distill 95.1% stage C step 48/62 micro 6/32 elapsed 5710s ETA 4m54s
+[heartbeat] distill 95.1% stage C step 48/62 micro 13/32 elapsed 5715s ETA 4m54s
+[heartbeat] distill 95.1% stage C step 48/62 micro 20/32 elapsed 5720s ETA 4m54s
+[heartbeat] distill 95.1% stage C step 48/62 micro 27/32 elapsed 5725s ETA 4m55s
+[heartbeat] distill 95.1% stage C step 48/62 micro 32/32 elapsed 5730s ETA 4m55s
+[heartbeat] distill 95.4% stage C step 49/62 micro 7/32 elapsed 5735s ETA 4m34s
+[heartbeat] distill 95.4% stage C step 49/62 micro 14/32 elapsed 5740s ETA 4m35s
+[heartbeat] distill 95.4% stage C step 49/62 micro 21/32 elapsed 5745s ETA 4m35s
+[heartbeat] distill 95.4% stage C step 49/62 micro 28/32 elapsed 5750s ETA 4m35s
+[heartbeat] distill 95.8% stage C step 50/62 micro 1/32 elapsed 5755s ETA 4m15s
+[heartbeat] distill 95.8% stage C step 50/62 micro 8/32 elapsed 5760s ETA 4m15s
+[heartbeat] distill 95.8% stage C step 50/62 micro 15/32 elapsed 5765s ETA 4m15s
+[heartbeat] distill 95.8% stage C step 50/62 micro 22/32 elapsed 5770s ETA 4m16s
+[heartbeat] distill 95.8% stage C step 50/62 micro 29/32 elapsed 5775s ETA 4m16s
+stage C step 50/62 global 294/306 loss 3.2343e+00 tok/s 1350 lr feature_maps=2.32e-05 mixer=2.32e-05 backbone=1.00e-05
+[heartbeat] distill 96.1% stage C step 51/62 micro 2/32 elapsed 5780s ETA 3m55s
+[heartbeat] distill 96.1% stage C step 51/62 micro 8/32 elapsed 5785s ETA 3m56s
+[heartbeat] distill 96.1% stage C step 51/62 micro 15/32 elapsed 5790s ETA 3m56s
+[heartbeat] distill 96.1% stage C step 51/62 micro 22/32 elapsed 5795s ETA 3m56s
+[heartbeat] distill 96.1% stage C step 51/62 micro 29/32 elapsed 5800s ETA 3m56s
+[heartbeat] distill 96.4% stage C step 52/62 micro 3/32 elapsed 5805s ETA 3m36s
+[heartbeat] distill 96.4% stage C step 52/62 micro 10/32 elapsed 5810s ETA 3m36s
+[heartbeat] distill 96.4% stage C step 52/62 micro 17/32 elapsed 5815s ETA 3m36s
+[heartbeat] distill 96.4% stage C step 52/62 micro 24/32 elapsed 5820s ETA 3m37s
+[heartbeat] distill 96.4% stage C step 52/62 micro 31/32 elapsed 5825s ETA 3m37s
+[heartbeat] distill 96.7% stage C step 53/62 micro 4/32 elapsed 5830s ETA 3m16s
+[heartbeat] distill 96.7% stage C step 53/62 micro 11/32 elapsed 5835s ETA 3m17s
+[heartbeat] distill 96.7% stage C step 53/62 micro 18/32 elapsed 5840s ETA 3m17s
+[heartbeat] distill 96.7% stage C step 53/62 micro 25/32 elapsed 5845s ETA 3m17s
+[heartbeat] distill 96.7% stage C step 53/62 micro 32/32 elapsed 5850s ETA 3m17s
+[heartbeat] distill 97.1% stage C step 54/62 micro 5/32 elapsed 5855s ETA 2m57s
+[heartbeat] distill 97.1% stage C step 54/62 micro 12/32 elapsed 5860s ETA 2m57s
+[heartbeat] distill 97.1% stage C step 54/62 micro 19/32 elapsed 5865s ETA 2m57s
+[heartbeat] distill 97.1% stage C step 54/62 micro 26/32 elapsed 5870s ETA 2m57s
+[heartbeat] distill 97.1% stage C step 54/62 micro 32/32 elapsed 5875s ETA 2m58s
+[heartbeat] distill 97.4% stage C step 55/62 micro 5/32 elapsed 5880s ETA 2m37s
+[heartbeat] distill 97.4% stage C step 55/62 micro 12/32 elapsed 5885s ETA 2m37s
+[heartbeat] distill 97.4% stage C step 55/62 micro 19/32 elapsed 5890s ETA 2m38s
+[heartbeat] distill 97.4% stage C step 55/62 micro 26/32 elapsed 5895s ETA 2m38s
+[heartbeat] distill 97.4% stage C step 55/62 micro 32/32 elapsed 5900s ETA 2m38s
+[heartbeat] distill 97.7% stage C step 56/62 micro 6/32 elapsed 5905s ETA 2m18s
+[heartbeat] distill 97.7% stage C step 56/62 micro 14/32 elapsed 5910s ETA 2m18s
+[heartbeat] distill 97.7% stage C step 56/62 micro 21/32 elapsed 5915s ETA 2m18s
+[heartbeat] distill 97.7% stage C step 56/62 micro 27/32 elapsed 5920s ETA 2m18s
+[heartbeat] distill 98.0% stage C step 56/62 elapsed 5925s ETA 1m58s
+[heartbeat] distill 98.0% stage C step 57/62 micro 7/32 elapsed 5930s ETA 1m58s
+[heartbeat] distill 98.0% stage C step 57/62 micro 14/32 elapsed 5935s ETA 1m58s
+[heartbeat] distill 98.0% stage C step 57/62 micro 21/32 elapsed 5940s ETA 1m58s
+[heartbeat] distill 98.0% stage C step 57/62 micro 28/32 elapsed 5945s ETA 1m58s
+[heartbeat] distill 98.4% stage C step 58/62 micro 2/32 elapsed 5950s ETA 1m38s
+[heartbeat] distill 98.4% stage C step 58/62 micro 9/32 elapsed 5955s ETA 1m38s
+[heartbeat] distill 98.4% stage C step 58/62 micro 16/32 elapsed 5960s ETA 1m39s
+[heartbeat] distill 98.4% stage C step 58/62 micro 23/32 elapsed 5965s ETA 1m39s
+[heartbeat] distill 98.4% stage C step 58/62 micro 30/32 elapsed 5970s ETA 1m39s
+[heartbeat] distill 98.7% stage C step 59/62 micro 3/32 elapsed 5975s ETA 1m19s
+[heartbeat] distill 98.7% stage C step 59/62 micro 10/32 elapsed 5980s ETA 1m19s
+[heartbeat] distill 98.7% stage C step 59/62 micro 17/32 elapsed 5985s ETA 1m19s
+[heartbeat] distill 98.7% stage C step 59/62 micro 24/32 elapsed 5990s ETA 1m19s
+[heartbeat] distill 98.7% stage C step 59/62 micro 31/32 elapsed 5995s ETA 1m19s
+[heartbeat] distill 99.0% stage C step 60/62 micro 3/32 elapsed 6000s ETA 0m59s
+[heartbeat] distill 99.0% stage C step 60/62 micro 10/32 elapsed 6005s ETA 0m59s
+[heartbeat] distill 99.0% stage C step 60/62 micro 17/32 elapsed 6010s ETA 0m59s
+[heartbeat] distill 99.0% stage C step 60/62 micro 24/32 elapsed 6015s ETA 0m59s
+[heartbeat] distill 99.0% stage C step 60/62 micro 31/32 elapsed 6020s ETA 0m59s
+stage C step 60/62 global 304/306 loss 3.2987e+00 tok/s 1352 lr feature_maps=1.07e-05 mixer=1.07e-05 backbone=1.00e-05
+[heartbeat] distill 99.3% stage C step 61/62 micro 5/32 elapsed 6025s ETA 0m39s
+[heartbeat] distill 99.3% stage C step 61/62 micro 12/32 elapsed 6030s ETA 0m39s
+[heartbeat] distill 99.3% stage C step 61/62 micro 19/32 elapsed 6035s ETA 0m39s
+[heartbeat] distill 99.3% stage C step 61/62 micro 26/32 elapsed 6040s ETA 0m39s
+[heartbeat] distill 99.3% stage C step 61/62 micro 32/32 elapsed 6045s ETA 0m39s
+[heartbeat] distill 99.7% stage C step 62/62 micro 6/32 elapsed 6050s ETA 0m19s
+[heartbeat] distill 99.7% stage C step 62/62 micro 13/32 elapsed 6055s ETA 0m19s
+[heartbeat] distill 99.7% stage C step 62/62 micro 20/32 elapsed 6060s ETA 0m19s
+[heartbeat] distill 99.7% stage C step 62/62 micro 27/32 elapsed 6065s ETA 0m19s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6070s ETA 0m00s
+stage C step 62/62 global 306/306 loss 3.3189e+00 tok/s 1364 lr feature_maps=1.01e-05 mixer=1.01e-05 backbone=1.00e-05
+[heartbeat] validate 0.4% blocks 1/242 elapsed 0s ETA 0m00s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6075s ETA 0m00s
+[heartbeat] validate 11.6% blocks 28/242 elapsed 5s ETA 0m39s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6080s ETA 0m00s
+[heartbeat] validate 22.3% blocks 54/242 elapsed 10s ETA 0m35s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6085s ETA 0m00s
+[heartbeat] validate 33.1% blocks 80/242 elapsed 15s ETA 0m31s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6090s ETA 0m00s
+[heartbeat] validate 43.4% blocks 105/242 elapsed 20s ETA 0m26s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6095s ETA 0m00s
+[heartbeat] validate 53.7% blocks 130/242 elapsed 25s ETA 0m22s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6100s ETA 0m00s
+[heartbeat] validate 64.0% blocks 155/242 elapsed 30s ETA 0m17s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6105s ETA 0m00s
+[heartbeat] validate 74.0% blocks 179/242 elapsed 35s ETA 0m12s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6110s ETA 0m00s
+[heartbeat] validate 83.1% blocks 201/242 elapsed 41s ETA 0m08s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6115s ETA 0m00s
+[heartbeat] validate 91.3% blocks 221/242 elapsed 46s ETA 0m04s
+[heartbeat] distill 100.0% stage C step 62/62 elapsed 6120s ETA 0m00s
+[heartbeat] validate 98.8% blocks 239/242 elapsed 51s ETA 0m00s
+[heartbeat] validate 100.0% blocks 242/242 elapsed 52s ETA 0m00s
+stage C step 62 val nll 3.1498 ppl 23.3318 kl 1.4225e-01 tokens 247566
+stage C done: 62 steps this run, last loss 3.31891, max loss 3.33922, tok/s 1354.35, saved e1-hedgehog-w64-sink4-poc10m.stage-C.safetensors
+DISTILL done: completed, global step 306/306
+distillation stopped: completed
