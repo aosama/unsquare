@@ -17,7 +17,7 @@ using namespace yaml_fields;
 const std::vector<std::string_view> kDistillationKeys = {
     "student",          "teacher",  "micro_batch",       "accumulation_steps",        "seed",
     "resume",           "checkpoint_directory", "run_name", "save_every_steps", "wall_clock_budget_seconds",
-    "stop_after_steps", "validation_block_count", "stages"};
+    "stop_after_steps", "validation_block_count", "gradient_checkpointing", "cpu_optimizer_offload", "stages"};
 const std::vector<std::string_view> kStudentKeys = {"mixer", "checkpoint_path", "reinitialize_mixer_std"};
 const std::vector<std::string_view> kTeacherKeys = {"checkpoint_path"};
 const std::vector<std::string_view> kStageKeys = {
@@ -224,6 +224,10 @@ void read_run_settings(const YAML::Node& section, DistillationConfig& distillati
   distillation.wall_clock_budget_seconds = read_double(section, "distillation", "wall_clock_budget_seconds");
   distillation.stop_after_steps = read_optional_int(section, "distillation", "stop_after_steps", 0);
   distillation.validation_block_count = read_optional_int(section, "distillation", "validation_block_count", 0);
+  distillation.gradient_checkpointing =
+      section["gradient_checkpointing"] ? read_bool(section, "distillation", "gradient_checkpointing") : false;
+  distillation.cpu_optimizer_offload =
+      section["cpu_optimizer_offload"] ? read_bool(section, "distillation", "cpu_optimizer_offload") : false;
   require_rule(distillation.micro_batch > 0 && distillation.accumulation_steps > 0 && distillation.seed >= 0,
                "distillation needs micro_batch > 0, accumulation_steps > 0 and seed >= 0");
   require_rule(distillation.save_every_steps > 0 && distillation.wall_clock_budget_seconds > 0.0,

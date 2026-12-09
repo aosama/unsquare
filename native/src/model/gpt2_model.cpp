@@ -39,9 +39,9 @@ void validate_token_ids(const mx::array& token_ids, const Gpt2Architecture& arch
 
 mx::array embed_tokens(const Gpt2Architecture& architecture, const NamedParameters& parameters,
                        const mx::array& token_ids, const Gpt2ForwardOptions& options, mx::StreamOrDevice stream) {
-  const mx::array& token_embedding =
+  const mx::array token_embedding =
       require_parameter(parameters, "token_embedding.weight", {architecture.vocabulary_size, architecture.d_model});
-  const mx::array& position_embedding = require_parameter(
+  const mx::array position_embedding = require_parameter(
       parameters, "position_embedding.weight", {architecture.context_length, architecture.d_model});
   const int sequence_length = token_ids.shape(1);
   const mx::array position_ids = mx::reshape(mx::arange(sequence_length, stream), {1, sequence_length}, stream);
@@ -109,14 +109,48 @@ void validate_mixer(const Gpt2ModelSpec& spec, const Gpt2ForwardOptions& options
   }
 }
 
+mx::array run_checkpointed_block(const Gpt2ModelSpec& spec, const NamedParameters& parameters, int layer_index,
+                                 const mx::array& hidden_states, const Gpt2ForwardOptions& options,
+                                 mx::StreamOrDevice stream) {
+  const std::string prefix = "blocks." + std::to_string(layer_index) + ".";
+  std::vector<std::string> block_parameter_names;
+  std::vector<mx::array> inputs;
+  inputs.push_back(hidden_states);
+  for (const auto& [name, value] : parameters) {
+    if (name.starts_with(prefix)) {
+      block_parameter_names.push_back(name);
+      inputs.push_back(value);
+    }
+  }
+  const bool uses_dropout = options.residual_dropout_probability > 0.0f || options.attention_dropout_probability > 0.0f;
+  const mx::array block_key =
+      uses_dropout ? mx::random::KeySequence::default_().next(stream) : mx::array(0, mx::uint32);
+  auto block_fn = [spec, layer_index, options, stream, block_parameter_names = std::move(block_parameter_names),
+                   uses_dropout, block_key](const std::vector<mx::array>& args) -> std::vector<mx::array> {
+    NamedParameters block_parameters;
+    for (std::size_t i = 0; i < block_parameter_names.size(); ++i) {
+      block_parameters.insert_or_assign(block_parameter_names[i], args[i + 1]);
+    }
+    if (uses_dropout) {
+      const ScopedDropoutKey dropout_scope(block_key, stream);
+      return {run_block(spec, block_parameters, layer_index, args[0], options, nullptr, stream)};
+    }
+    return {run_block(spec, block_parameters, layer_index, args[0], options, nullptr, stream)};
+  };
+  return mx::checkpoint(std::move(block_fn))(inputs).at(0);
+}
+
 mx::array forward_hidden_states(const Gpt2ModelSpec& spec, const NamedParameters& parameters,
                                 const mx::array& token_ids, const Gpt2ForwardOptions& options, Gpt2MixerTaps* taps,
                                 mx::StreamOrDevice stream) {
   validate_token_ids(token_ids, spec.architecture);
   validate_mixer(spec, options);
   mx::array hidden_states = embed_tokens(spec.architecture, parameters, token_ids, options, stream);
+  const bool checkpoint_blocks = options.is_training && options.gradient_checkpointing && taps == nullptr;
   for (int layer_index = 0; layer_index < spec.architecture.layer_count; ++layer_index) {
-    hidden_states = run_block(spec, parameters, layer_index, hidden_states, options, taps, stream);
+    hidden_states = checkpoint_blocks
+                        ? run_checkpointed_block(spec, parameters, layer_index, hidden_states, options, stream)
+                        : run_block(spec, parameters, layer_index, hidden_states, options, taps, stream);
   }
   const int d_model = spec.architecture.d_model;
   return layer_norm(hidden_states, require_parameter(parameters, "final_layer_norm.weight", {d_model}),
@@ -125,7 +159,7 @@ mx::array forward_hidden_states(const Gpt2ModelSpec& spec, const NamedParameters
 
 mx::array project_lm_head(const Gpt2Architecture& architecture, const NamedParameters& parameters,
                           const mx::array& normalized_hidden, mx::StreamOrDevice stream) {
-  const mx::array& token_embedding =
+  const mx::array token_embedding =
       require_parameter(parameters, "token_embedding.weight", {architecture.vocabulary_size, architecture.d_model});
   // The language-model head is tied to the token embedding and has no bias.
   return mx::matmul(normalized_hidden, mx::transpose(token_embedding, stream), stream);
@@ -219,9 +253,9 @@ mx::array Gpt2DecodeSession::step_logits(const mx::array& token_ids) {
                                 std::to_string(spec_.architecture.context_length));
   }
   const int d_model = spec_.architecture.d_model;
-  const mx::array& token_embedding =
+  const mx::array token_embedding =
       require_parameter(parameters_, "token_embedding.weight", {spec_.architecture.vocabulary_size, d_model});
-  const mx::array& position_embedding =
+  const mx::array position_embedding =
       require_parameter(parameters_, "position_embedding.weight", {spec_.architecture.context_length, d_model});
   const mx::array token_vector = mx::squeeze(mx::take(token_embedding, token_ids, 0, stream_), 1, stream_);
   const mx::array position_vector =

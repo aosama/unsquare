@@ -21,6 +21,7 @@ struct Gpt2ForwardOptions {
   float embedding_dropout_probability = 0.0f;
   float residual_dropout_probability = 0.0f;
   float attention_dropout_probability = 0.0f;
+  bool gradient_checkpointing = false;
 };
 
 // "blocks.{layer}.{leaf}", the name used in checkpoints and in the trainer.

@@ -20,14 +20,15 @@ std::string shape_text(const mx::Shape& shape) {
 
 std::string prefixed_name(const std::string& prefix, const std::string& name) { return prefix + name; }
 
-const mx::array& require_parameter(const NamedParameters& parameters, const std::string& full_name,
+const mx::array& require_parameter(const NamedParameters& parameters, std::string_view full_name,
                                    const mx::Shape& expected_shape) {
-  const auto found = parameters.find(full_name);
+  const std::string key(full_name);
+  const auto found = parameters.find(key);
   if (found == parameters.end()) {
-    throw std::invalid_argument("missing parameter '" + full_name + "'");
+    throw std::invalid_argument("missing parameter '" + key + "'");
   }
   if (found->second.shape() != expected_shape) {
-    throw std::invalid_argument("parameter '" + full_name + "' has shape " + shape_text(found->second.shape()) +
+    throw std::invalid_argument("parameter '" + key + "' has shape " + shape_text(found->second.shape()) +
                                 ", expected " + shape_text(expected_shape));
   }
   return found->second;

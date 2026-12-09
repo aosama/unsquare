@@ -95,8 +95,8 @@ mx::array CausalDecodeState::step(const mx::array& token_hidden_state) {
 
   const int slot = position % ring_length;
   const mx::array value_row = mx::reshape(value, {batch_size_, head_count, 1, d_head_}, stream_);
-  value_ring_ = mx::slice_update(value_ring_, value_row, {0, 0, slot, 0},
-                                 {batch_size_, head_count, slot + 1, d_head_}, stream_);
+  value_ring_ = mx::slice_update(value_ring_, value_row, mx::Shape{0, 0, slot, 0},
+                                 mx::Shape{batch_size_, head_count, slot + 1, d_head_}, stream_);
   query_sum_ = mx::add(query_sum_, query, stream_);
 
   const mx::array lag_ordered_values = mx::take(value_ring_, lag_ordered_slots(position, ring_length), 2, stream_);

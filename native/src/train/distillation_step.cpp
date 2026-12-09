@@ -29,7 +29,8 @@ MicroBatchResult differentiate_micro_batch(const NamedParameters& student_parame
                            trainable_names,
                            token_ids,
                            compute_teacher_signals(*request.teacher, *request.stage, token_ids, stream),
-                           stream};
+                           stream,
+                           request.gradient_checkpointing};
   const std::function<std::vector<mx::array>(const std::vector<mx::array>&)> loss_function(
       StudentDistillationLoss(std::move(inputs)));
   std::vector<int> argument_numbers(trainable_names.size());
@@ -70,20 +71,34 @@ DistillationStepOutcome distillation_optimizer_step(NamedParameters& student_par
   const float micro_batch_count = static_cast<float>(micro_batches.size());
   std::vector<mx::array> accumulated_gradients;
   DistillationStepOutcome outcome;
+  const mx::StreamOrDevice optimizer_stream = request.cpu_optimizer_offload ? mx::Device::cpu : stream;
   for (std::size_t micro_index = 0; micro_index < micro_batches.size(); ++micro_index) {
     report_micro_batch(request, micro_index, micro_batches.size());
     const MicroBatchResult micro_result =
         differentiate_micro_batch(student_parameters, micro_batches[micro_index], request, stream);
-    add_scaled_gradient(accumulated_gradients, micro_result.gradients, micro_batch_count, stream);
-    // Evaluate gradients and all logged loss scalars in a single GPU sync barrier
-    // instead of flushing once per layer loss (up to 13 syncs per micro-batch).
-    std::vector<mx::array> eval_batch = accumulated_gradients;
-    eval_batch.insert(eval_batch.end(), micro_result.loss_outputs.begin() + 1, micro_result.loss_outputs.end());
-    mx::eval(eval_batch);
+    if (request.cpu_optimizer_offload) {
+      std::vector<mx::array> micro_eval = micro_result.gradients;
+      micro_eval.insert(micro_eval.end(), micro_result.loss_outputs.begin() + 1, micro_result.loss_outputs.end());
+      mx::eval(micro_eval);
+      add_scaled_gradient(accumulated_gradients, micro_result.gradients, micro_batch_count, optimizer_stream);
+      mx::eval(accumulated_gradients);
+      mx::clear_cache();
+    } else {
+      add_scaled_gradient(accumulated_gradients, micro_result.gradients, micro_batch_count, stream);
+      // Evaluate gradients and all logged loss scalars in a single GPU sync barrier
+      // instead of flushing once per layer loss (up to 13 syncs per micro-batch).
+      std::vector<mx::array> eval_batch = accumulated_gradients;
+      eval_batch.insert(eval_batch.end(), micro_result.loss_outputs.begin() + 1, micro_result.loss_outputs.end());
+      mx::eval(eval_batch);
+    }
     accumulate_logged_losses(micro_result.loss_outputs, micro_batch_count, outcome);
   }
-  clip_gradients_by_global_norm(accumulated_gradients, static_cast<float>(request.stage->gradient_clip_norm), stream);
-  apply_grouped_adamw(student_parameters, moments, accumulated_gradients, request.adamw, stream);
+  clip_gradients_by_global_norm(accumulated_gradients, static_cast<float>(request.stage->gradient_clip_norm),
+                                optimizer_stream);
+  apply_grouped_adamw(student_parameters, moments, accumulated_gradients, request.adamw, optimizer_stream);
+  if (request.cpu_optimizer_offload) {
+    mx::clear_cache();
+  }
   return outcome;
 }
 

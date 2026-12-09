@@ -277,8 +277,8 @@ std::string tokenize_with(const std::string& original_text, const std::string& r
 }  // namespace
 
 TEST(ExperimentConfig, should_parse_the_gpu_profile_section) {
-  const mixbench::GpuProfileConfig& profile =
-      mixbench::require_gpu_profile(mixbench::parse_experiment_config(kGpuProfileYaml));
+  const mixbench::ExperimentConfig experiment = mixbench::parse_experiment_config(kGpuProfileYaml);
+  const mixbench::GpuProfileConfig& profile = mixbench::require_gpu_profile(experiment);
   EXPECT_EQ(profile.mixer_name, "spectre");
   EXPECT_EQ(profile.sequence_length, 2048);
   EXPECT_EQ(profile.d_model, 768);

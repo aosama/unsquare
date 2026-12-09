@@ -26,6 +26,8 @@ struct DistillationStepRequest {
   ProgressReporter* reporter = nullptr;
   double fraction_complete = 0;
   std::string detail_prefix;
+  bool gradient_checkpointing = false;
+  bool cpu_optimizer_offload = false;
 };
 
 struct DistillationStepOutcome {

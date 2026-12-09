@@ -25,12 +25,13 @@ namespace {
 // References are plain softmax attention (pretrained or a control checkpoint). They are built from an
 // empty methods map so that a re-learned-softmax subject's `methods.softmax` section cannot re-initialize them.
 std::vector<ProbeReferenceModel> load_references(const ExperimentConfig& experiment,
-                                                 const PositionLossProbeConfig& position_loss,
-                                                 mx::StreamOrDevice stream) {
+                                                 const PositionLossProbeConfig& position_loss) {
   const std::shared_ptr<const TokenMixer> softmax_mixer = make_token_mixer("softmax", {});
   std::vector<ProbeReferenceModel> references;
   for (const ReferenceModelConfig& reference : position_loss.references) {
-    LoadedModel model = load_model(experiment, softmax_mixer, reference.checkpoint_path, stream);
+    // Load reference weights on CPU/unified memory so multi-reference probes fit
+    // on low-VRAM CUDA GPUs without changing GPU forward/KL execution.
+    LoadedModel model = load_model(experiment, softmax_mixer, reference.checkpoint_path, mx::Device::cpu);
     references.push_back({reference.label, std::move(model.spec), std::move(model.parameters)});
   }
   return references;
@@ -72,7 +73,7 @@ void run_position_loss_section(const ExperimentConfig& experiment, const ProbeSu
   const PositionLossProbeConfig& position_loss = *suite.position_loss;
   const TokenBlocks blocks = load_token_blocks(require_token_data(experiment).tokens_path);
   const mx::array& split_blocks = select_token_split(blocks, position_loss.split);
-  const std::vector<ProbeReferenceModel> references = load_references(experiment, position_loss, stream);
+  const std::vector<ProbeReferenceModel> references = load_references(experiment, position_loss);
   const PositionLossReport report =
       measure_position_loss(subject.spec, subject.parameters, references, split_blocks,
                             std::min(position_loss.block_count, split_blocks.shape(0)), position_loss.micro_batch,
@@ -105,6 +106,7 @@ ProbeSuiteOutcome run_probe_suite(const ExperimentConfig& experiment, std::ostre
     run_mqar_section(experiment, suite, subject, output_directory, output, device, outcome);
   }
   if (suite.position_loss) {
+    mx::clear_cache();
     run_position_loss_section(experiment, suite, subject, output_directory, output, device, outcome);
   }
   write_report_file(output_directory / "probes.md", outcome.markdown);

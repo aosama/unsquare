@@ -84,7 +84,8 @@ std::vector<mx::array> StudentDistillationLoss::layer_matching_losses(const Name
 }
 
 mx::array StudentDistillationLoss::whole_model_loss(const NamedParameters& parameters) const {
-  const Gpt2ForwardOptions options = stage_forward_options(*inputs_.stage);
+  Gpt2ForwardOptions options = stage_forward_options(*inputs_.stage);
+  options.gradient_checkpointing = inputs_.gradient_checkpointing;
   if (inputs_.stage->objective == DistillationObjective::LogitKl) {
     const mx::array student_logits = gpt2_logits(inputs_.spec, parameters, inputs_.token_ids, options, inputs_.stream);
     return mean_teacher_student_kl(inputs_.teacher.logits.at(0), student_logits, inputs_.stream);
