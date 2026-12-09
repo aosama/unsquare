@@ -1,0 +1,66 @@
+[heartbeat] induction 0.4% repeat length 16 elapsed 0s ETA 0m00s
+[heartbeat] induction 64.5% repeat length 256 elapsed 5s ETA 0m02s
+[heartbeat] induction 85.2% repeat length 511 elapsed 10s ETA 0m01s
+[heartbeat] induction 100.0% repeat length 511 elapsed 14s ETA 0m00s
+[heartbeat] mqar 0.4% pairs 4 elapsed 0s ETA 0m00s
+[heartbeat] mqar 83.9% pairs 128 elapsed 5s ETA 0m00s
+[heartbeat] mqar 100.0% pairs 256 elapsed 7s ETA 0m00s
+[heartbeat] position-loss 0.4% blocks 1/277 elapsed 0s ETA 0m00s
+[heartbeat] position-loss 5.4% blocks 15/277 elapsed 5s ETA 1m33s
+[heartbeat] position-loss 10.5% blocks 29/277 elapsed 10s ETA 1m31s
+[heartbeat] position-loss 15.2% blocks 42/277 elapsed 15s ETA 1m27s
+[heartbeat] position-loss 19.9% blocks 55/277 elapsed 20s ETA 1m23s
+[heartbeat] position-loss 24.5% blocks 68/277 elapsed 25s ETA 1m19s
+[heartbeat] position-loss 28.9% blocks 80/277 elapsed 31s ETA 1m16s
+[heartbeat] position-loss 32.9% blocks 91/277 elapsed 36s ETA 1m14s
+[heartbeat] position-loss 36.8% blocks 102/277 elapsed 41s ETA 1m11s
+[heartbeat] position-loss 40.8% blocks 113/277 elapsed 46s ETA 1m07s
+[heartbeat] position-loss 44.8% blocks 124/277 elapsed 51s ETA 1m03s
+[heartbeat] position-loss 48.7% blocks 135/277 elapsed 57s ETA 0m59s
+[heartbeat] position-loss 52.7% blocks 146/277 elapsed 62s ETA 0m55s
+[heartbeat] position-loss 56.7% blocks 157/277 elapsed 67s ETA 0m51s
+[heartbeat] position-loss 60.6% blocks 168/277 elapsed 72s ETA 0m47s
+[heartbeat] position-loss 64.6% blocks 179/277 elapsed 77s ETA 0m42s
+[heartbeat] position-loss 68.6% blocks 190/277 elapsed 82s ETA 0m37s
+[heartbeat] position-loss 72.6% blocks 201/277 elapsed 88s ETA 0m33s
+[heartbeat] position-loss 76.5% blocks 212/277 elapsed 93s ETA 0m28s
+[heartbeat] position-loss 80.5% blocks 223/277 elapsed 98s ETA 0m23s
+[heartbeat] position-loss 84.5% blocks 234/277 elapsed 103s ETA 0m19s
+[heartbeat] position-loss 88.4% blocks 245/277 elapsed 108s ETA 0m14s
+[heartbeat] position-loss 92.4% blocks 256/277 elapsed 113s ETA 0m09s
+[heartbeat] position-loss 96.4% blocks 267/277 elapsed 118s ETA 0m04s
+[heartbeat] position-loss 100.0% blocks 277/277 elapsed 123s ETA 0m00s
+# Probes: gated_delta (checkpoints/e2-gated-delta-intralayer-w64-sink4-poc10m.stage-C.safetensors)
+
+## Induction (second copy excludes its first token)
+
+| repeat length | sequences | first-copy NLL | second-copy NLL | second-copy top-1 |
+|---|---|---|---|---|
+| 16 | 64 | 14.6027 | 1.0060 | 0.9229 |
+| 64 | 64 | 13.3135 | 1.1299 | 0.9387 |
+| 256 | 64 | 12.8993 | 12.7096 | 0.0047 |
+| 511 | 64 | 12.8673 | 12.6839 | 0.0025 |
+
+## MQAR
+
+| pairs | queries | sequences | accuracy |
+|---|---|---|---|
+| 4 | 4 | 32 | 0.6016 |
+| 8 | 8 | 32 | 0.7539 |
+| 16 | 16 | 32 | 0.7773 |
+| 32 | 32 | 32 | 0.3555 |
+| 64 | 64 | 32 | 0.0610 |
+| 128 | 64 | 32 | 0.0239 |
+| 256 | 64 | 32 | 0.0127 |
+
+Gate not applied: whether MQAR on GPT-2 can measure recall at all is decided on pretrained GPT-2 (probes-gpt2-pretrained.yaml), not on this model. Read this curve against the teacher's.
+
+## Per-position loss over 277 blocks
+
+| positions | mean NLL | KL to pretrained | KL to softmax_control_wt103 |
+|---|---|---|---|
+| 0-63 | 3.5678 | 1.0648 | 0.0216 |
+| 64-255 | 3.1982 | 0.8068 | 0.1163 |
+| 256-1022 | 3.1152 | 0.6434 | 0.2239 |
+
+
