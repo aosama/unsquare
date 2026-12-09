@@ -1,31 +1,30 @@
-# E1 (#27): Hedgehog linear attention + a 64-token sliding softmax window, converted
-# from pretrained GPT-2 small with the staged distillation protocol of #26 on
-# WikiText-103. 8 x 4 x 1024 = 32768 tokens per step.
+# E1 (#27, #30, #33): Hedgehog linear attention + a 64-token sliding softmax window
+# with 4 attention sinks, converted from the matched WikiText-103 fine-tuned softmax
+# teacher (distill-softmax-control-wikitext103.yaml) using the #26 staged distillation
+# protocol on WikiText-103. 8 x 4 x 1024 = 32768 tokens per step.
 #
 #   A  20M tokens (611 steps): teacher-forced per-head matching BEFORE the output
 #      projection (LoLCATs). Only the new tensors train: both feature maps and
 #      the window gate, flat 1e-2, weight decay 0 (the config loader enforces 0
 #      for layer matching). Loss scaled x1000 as in LoLCATs; with AdamW the scale
 #      matters only through the clip at 1.0.
-#   B  40M tokens (1221 steps): KL(teacher || student) over all positions. The
-#      whole mixer (Q, K, V, O, feature maps, gates) at cosine 1e-4 -> 1e-5, the
-#      backbone at a flat 1e-5. Dropout off: the student is fitted to a
-#      deterministic teacher distribution.
-#   C  20M tokens (611 steps): cross-entropy with the same groups and the E0.1
-#      control's dropout. Stage C is what lets a pretrained (zero-shot) teacher be
-#      used here: the divisor is a fine-tuned softmax, so the student must see
-#      labels too (#26).
+#   B  40M tokens (1221 steps): KL(teacher || student) over all positions against
+#      the fine-tuned WikiText-103 softmax control (avoiding the 30.33 zero-shot
+#      ceiling). The whole mixer (Q, K, V, O, feature maps, gates) at cosine
+#      1e-4 -> 1e-5, the backbone at a flat 1e-5. Dropout off: the student is
+#      fitted to a deterministic teacher distribution.
+#   C  20M tokens (611 steps): cross-entropy with the same groups and the control's
+#      dropout.
 #
 # Feature maps are exempt from decay in B and C (their own group, weight_decay
 # 0): they are new tensors with no pretrained scale to regularize toward. The
 # gate logits are rank 1, which the optimizer never decays anyway.
 #
 # The matched divisor is distill-softmax-control-wikitext103.yaml (same tokens,
-# step for step). Needs data/wikitext103-gpt2-tokens.safetensors
-# (tokenize-wikitext103.yaml). About 8.5 h at the control's ~9.4M tokens/h, so
-# the 6 h budget stops it once: rerun with resume: true to finish bit-identically.
+# step for step). Needs data/wikitext103-gpt2-tokens.safetensors and the completed
+# checkpoints/softmax-control-wikitext103.stage-C.safetensors teacher checkpoint.
 #
-# Run:  native/build/dev-local/mixbench_distill --config native/configs/distill-hedgehog-w64.yaml
+# Run:  native/build/release-local/mixbench_distill --config native/configs/distill-hedgehog-w64.yaml
 compute:
   device: gpu
   matmul_precision: float32
@@ -37,9 +36,12 @@ data:
 methods:
   hedgehog:
     window_size: 64
+    sink_tokens: 4
     feature_map_init: kaiming
     window_gate_initial_value: 0.1
 distillation:
+  teacher:
+    checkpoint_path: checkpoints/softmax-control-wikitext103.stage-C.safetensors
   student:
     mixer: hedgehog
   micro_batch: 8
@@ -47,7 +49,7 @@ distillation:
   seed: 42
   resume: false
   checkpoint_directory: checkpoints
-  run_name: e1-hedgehog-w64
+  run_name: e1-hedgehog-w64-sink4
   save_every_steps: 25
   wall_clock_budget_seconds: 21600
   validation_block_count: 0

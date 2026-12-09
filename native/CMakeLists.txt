@@ -36,6 +36,17 @@ endif()
 message(STATUS "Using Arrow ${Arrow_VERSION} with Parquet")
 find_package(utf8proc CONFIG QUIET)
 if(NOT utf8proc_FOUND)
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(PC_UTF8PROC QUIET IMPORTED_TARGET libutf8proc)
+    if(PC_UTF8PROC_FOUND)
+      set(utf8proc_FOUND TRUE)
+      set(utf8proc_VERSION "${PC_UTF8PROC_VERSION}")
+      add_library(utf8proc::utf8proc ALIAS PkgConfig::PC_UTF8PROC)
+    endif()
+  endif()
+endif()
+if(NOT utf8proc_FOUND)
   message(FATAL_ERROR
     "utf8proc was not found (needed by the GPT-2 pre-tokenizer for Unicode categories, T6.2).\n"
     "  * Homebrew:  brew install utf8proc   (apache-arrow already depends on it)\n"
@@ -69,6 +80,10 @@ FetchContent_Declare(googletest
 set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
 FetchContent_MakeAvailable(yaml-cpp)
 unset(CMAKE_POLICY_VERSION_MINIMUM)
+# yaml-cpp 0.8.0 omits <cstdint> in src/emitterutils.cpp, which fails under GCC 15+.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  target_compile_options(yaml-cpp PRIVATE -include cstdint)
+endif()
 FetchContent_MakeAvailable(googletest)
 
 # Warnings are errors for our code only; third-party targets keep their own flags.

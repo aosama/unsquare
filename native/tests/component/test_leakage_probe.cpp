@@ -53,6 +53,7 @@ void randomize_gates(mixbench::NamedParameters& parameters, int layer_count, con
   for (int layer_index = 0; layer_index < layer_count; ++layer_index) {
     const std::string gate_weight_name = mixbench::block_parameter_name(layer_index, "mixer.gate.output_weight");
     const mx::Shape gate_weight_shape = parameters.at(gate_weight_name).shape();
+    ASSERT_EQ(gate_weight_shape.size(), 3u);
     const std::size_t entry_count = static_cast<std::size_t>(gate_weight_shape[0] * gate_weight_shape[1] *
                                                              gate_weight_shape[2]);
     std::vector<float> random_weights = support::random_float_values(entry_count, 40U + layer_index);

@@ -1,0 +1,9 @@
+[heartbeat] eval 0.7% blocks 2/277 elapsed 0s ETA 0m00s
+[heartbeat] eval 18.1% blocks 50/277 elapsed 5s ETA 0m22s
+[heartbeat] eval 35.4% blocks 98/277 elapsed 10s ETA 0m18s
+[heartbeat] eval 52.7% blocks 146/277 elapsed 15s ETA 0m13s
+[heartbeat] eval 70.0% blocks 194/277 elapsed 20s ETA 0m08s
+[heartbeat] eval 87.4% blocks 242/277 elapsed 25s ETA 0m03s
+[heartbeat] eval 100.0% blocks 277/277 elapsed 28s ETA 0m00s
+test mean nll 3.12699 perplexity 22.8052 tokens 283371
+perplexity 22.8052

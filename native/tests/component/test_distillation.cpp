@@ -5,6 +5,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -58,11 +59,13 @@ struct TinyDistillationRecipe {
   std::string run_name = "tiny";
   std::string student_mixer = "softmax";
   std::string methods_yaml;  // the `methods` section, empty for none
+  std::string distillation_extra_yaml;
+  std::string device = "cpu";
 };
 
 std::string tiny_distillation_yaml(const std::filesystem::path& run_directory, const TinyDistillationRecipe& recipe) {
   std::ostringstream yaml_text;
-  yaml_text << "compute:\n  device: cpu\n"
+  yaml_text << "compute:\n  device: " << recipe.device << "\n"
             << "gpt2:\n  head_count: 2\n  weights_path: " << (run_directory / "weights.safetensors").string() << "\n"
             << "data:\n  tokens_path: " << (run_directory / "tokens.safetensors").string() << "\n"
             << recipe.methods_yaml << "distillation:\n  student:\n    mixer: " << recipe.student_mixer << "\n"
@@ -74,6 +77,7 @@ std::string tiny_distillation_yaml(const std::filesystem::path& run_directory, c
             << "  run_name: " << recipe.run_name << "\n  save_every_steps: " << recipe.save_every_steps << "\n"
             << "  wall_clock_budget_seconds: " << recipe.wall_clock_budget_seconds
             << "\n  stop_after_steps: " << recipe.stop_after_steps << "\n"
+            << recipe.distillation_extra_yaml
             << "  stages:\n" << recipe.stages_yaml;
   return yaml_text.str();
 }
@@ -103,13 +107,13 @@ std::string whole_model_stage(const std::string& stage_name, const std::string& 
 }
 
 const mixbench::DistillationStageReport& stage_report(const mixbench::DistillationReport& report,
-                                                      const std::string& stage_name) {
+                                                      std::string_view stage_name) {
   for (const mixbench::DistillationStageReport& stage : report.stages) {
     if (stage.name == stage_name) {
       return stage;
     }
   }
-  throw std::invalid_argument("no stage " + stage_name + " in the report");
+  throw std::invalid_argument("no stage " + std::string(stage_name) + " in the report");
 }
 
 void expect_same_student(const std::filesystem::path& expected_file, const std::filesystem::path& actual_file) {
@@ -483,4 +487,64 @@ TEST(Distillation, should_stop_before_the_first_step_and_save_nothing_when_the_t
   EXPECT_EQ(report.stop_reason, "time budget");
   EXPECT_EQ(report.completed_steps, 0);
   EXPECT_FALSE(std::filesystem::exists(run_directory.path() / "checkpoints" / "tiny.latest.safetensors"));
+}
+
+TEST(Distillation, should_match_weights_with_gradient_checkpointing_and_cpu_optimizer_offload) {
+  const support::ScopedTempDirectory run_directory("mixbench_distill_low_vram");
+  write_tiny_inputs(run_directory.path());
+  const std::string device_name = mx::gpu::is_available() ? "gpu" : "cpu";
+
+  TinyDistillationRecipe baseline;
+  baseline.device = device_name;
+  baseline.run_name = "baseline";
+  baseline.save_every_steps = 3;
+  baseline.student_extra_yaml = "    reinitialize_mixer_std: 0.02\n";
+  baseline.stages_yaml = whole_model_stage("B", "logit_kl", 3, true);
+  std::ostringstream baseline_output;
+  const mixbench::DistillationReport baseline_report = distill_tiny(run_directory.path(), baseline, baseline_output);
+  EXPECT_EQ(baseline_report.stop_reason, "completed");
+
+  TinyDistillationRecipe low_vram = baseline;
+  low_vram.run_name = "low_vram";
+  low_vram.distillation_extra_yaml = "  gradient_checkpointing: true\n  cpu_optimizer_offload: true\n";
+  std::ostringstream low_vram_output;
+  const mixbench::DistillationReport low_vram_report = distill_tiny(run_directory.path(), low_vram, low_vram_output);
+  EXPECT_EQ(low_vram_report.stop_reason, "completed");
+  EXPECT_NEAR(low_vram_report.stages.at(0).last_loss, baseline_report.stages.at(0).last_loss, 1e-4);
+
+  const mixbench::TrainingCheckpoint expected =
+      mixbench::load_training_checkpoint(run_directory.path() / "checkpoints" / "baseline.stage-B.safetensors");
+  const mixbench::TrainingCheckpoint actual =
+      mixbench::load_training_checkpoint(run_directory.path() / "checkpoints" / "low_vram.stage-B.safetensors");
+  ASSERT_EQ(actual.parameters.size(), expected.parameters.size());
+  for (const auto& [parameter_name, parameter] : expected.parameters) {
+    EXPECT_TRUE(support::is_close(support::to_host_floats(actual.parameters.at(parameter_name)),
+                                  support::widen_to_double(support::to_host_floats(parameter)), 1e-4, 1e-4))
+        << parameter_name;
+  }
+
+  // Also verify Stage C with dropout runs cleanly and is bit-resumable under low-VRAM mode.
+  TinyDistillationRecipe dropout_run;
+  dropout_run.device = device_name;
+  dropout_run.run_name = "low_vram_drop_full";
+  dropout_run.save_every_steps = 2;
+  dropout_run.distillation_extra_yaml = "  gradient_checkpointing: true\n  cpu_optimizer_offload: true\n";
+  dropout_run.stages_yaml =
+      whole_model_stage("C", "cross_entropy", 4, true, "      embedding_dropout: 0.1\n      residual_dropout: 0.1\n");
+  std::ostringstream full_out;
+  const mixbench::DistillationReport full_report = distill_tiny(run_directory.path(), dropout_run, full_out);
+  EXPECT_EQ(full_report.stop_reason, "completed");
+  EXPECT_TRUE(std::isfinite(full_report.stages.at(0).last_loss));
+
+  TinyDistillationRecipe dropout_split = dropout_run;
+  dropout_split.run_name = "low_vram_drop_split";
+  dropout_split.stop_after_steps = 2;
+  std::ostringstream part1_out;
+  distill_tiny(run_directory.path(), dropout_split, part1_out);
+  dropout_split.resume = true;
+  dropout_split.stop_after_steps = 0;
+  std::ostringstream part2_out;
+  distill_tiny(run_directory.path(), dropout_split, part2_out);
+  expect_same_student(run_directory.path() / "checkpoints" / "low_vram_drop_full.stage-C.safetensors",
+                      run_directory.path() / "checkpoints" / "low_vram_drop_split.stage-C.safetensors");
 }

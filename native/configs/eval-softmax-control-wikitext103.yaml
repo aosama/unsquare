@@ -1,0 +1,6 @@
+# #33 / #25: test perplexity of the matched 80M-token WikiText-103 softmax control
+# (distill-softmax-control-wikitext103.yaml). This is the #15 divisor for 80M-token conversions.
+extends: eval-gpt2-baseline-gpu.yaml
+eval:
+  micro_batch: 8
+  checkpoint_path: checkpoints/softmax-control-wikitext103.stage-C.safetensors

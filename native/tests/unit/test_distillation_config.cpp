@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "mixbench/distillation_stage_plan.hpp"
 #include "mixbench/experiment_config.hpp"
@@ -149,13 +150,13 @@ TEST(DistillationConfig, should_load_the_committed_configs_and_plan_e02_stage_a_
 namespace {
 
 const mixbench::ScheduledLearningRateGroup& group_named(const mixbench::DistillationStageConfig& stage,
-                                                        const std::string& group_name) {
+                                                        std::string_view group_name) {
   for (const mixbench::ScheduledLearningRateGroup& group : stage.learning_rate_groups) {
     if (group.selection.group_name == group_name) {
       return group;
     }
   }
-  throw std::invalid_argument("stage " + stage.name + " has no group " + group_name);
+  throw std::invalid_argument("stage " + stage.name + " has no group " + std::string(group_name));
 }
 
 }  // namespace
@@ -208,4 +209,19 @@ TEST(DistillationConfig, should_reject_a_reinitialized_student_loaded_from_a_che
   run_settings.replace(run_settings.find("    mixer: softmax\n"), 19,
                        "    mixer: softmax\n    checkpoint_path: some.safetensors\n    reinitialize_mixer_std: 0.02\n");
   expect_rejected(run_settings + "  stages:\n" + kStageA, "applies to a transplant");
+}
+
+TEST(DistillationConfig, should_default_low_vram_flags_to_false_and_parse_when_enabled) {
+  const mixbench::ExperimentConfig default_config =
+      mixbench::parse_experiment_config(std::string(kRunSettings) + "  stages:\n" + kStageA);
+  const mixbench::DistillationConfig& default_distill = mixbench::require_distillation(default_config);
+  EXPECT_FALSE(default_distill.gradient_checkpointing);
+  EXPECT_FALSE(default_distill.cpu_optimizer_offload);
+
+  const mixbench::ExperimentConfig enabled_config = mixbench::parse_experiment_config(
+      std::string(kRunSettings) + "  gradient_checkpointing: true\n  cpu_optimizer_offload: true\n  stages:\n" +
+      kStageA);
+  const mixbench::DistillationConfig& enabled_distill = mixbench::require_distillation(enabled_config);
+  EXPECT_TRUE(enabled_distill.gradient_checkpointing);
+  EXPECT_TRUE(enabled_distill.cpu_optimizer_offload);
 }

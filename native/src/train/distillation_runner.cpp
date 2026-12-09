@@ -100,13 +100,19 @@ DistillationRun prepare_run(const ExperimentConfig& experiment, std::ostream& ou
       steps_in_one_epoch(blocks.train.shape(0), config.micro_batch, config.accumulation_steps);
   mx::array validation_blocks = validation_subset(blocks.validation, config.validation_block_count);
   const std::int64_t tokens_per_step = plan.tokens_per_step;
+  const mx::Device model_load_device = config.cpu_optimizer_offload ? mx::Device::cpu : device;
+  if (config.cpu_optimizer_offload && device == mx::Device::gpu) {
+    // Keep MLX's CUDA buffer cache tight on 4-6 GB GPUs so cached pool blocks
+    // do not trigger OOM before free VRAM is reclaimed.
+    mx::set_cache_limit(128ULL * 1024ULL * 1024ULL);
+  }
   DistillationRun run{config,
                       device,
                       std::move(blocks),
                       std::move(validation_blocks),
                       std::move(plan),
                       epoch_step_count,
-                      load_distillation_models(experiment, config, device),
+                      load_distillation_models(experiment, config, model_load_device),
                       OptimizerMoments{},
                       ThroughputMeter(tokens_per_step),
                       ThroughputMeter(tokens_per_step),
@@ -236,6 +242,8 @@ DistillationStepRequest step_request(const DistillationRun& run, const StepPlace
   request.fraction_complete = static_cast<double>(run.completed_steps) / static_cast<double>(run.plan.total_steps);
   request.detail_prefix = "stage " + place.planned.name + " step " + std::to_string(place.stage_completed_steps) +
                           "/" + std::to_string(place.planned.step_count);
+  request.gradient_checkpointing = run.config.gradient_checkpointing;
+  request.cpu_optimizer_offload = run.config.cpu_optimizer_offload;
   return request;
 }
 

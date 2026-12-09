@@ -500,6 +500,28 @@ std::vector<std::string> split_override_key_path(const std::string& key_path) {
   return segments;
 }
 
+std::size_t parse_sequence_index(const std::string& segment, std::size_t sequence_size, const std::string& key_path) {
+  const bool all_ascii_digits =
+      !segment.empty() && std::all_of(segment.begin(), segment.end(),
+                                      [](unsigned char character) { return character >= '0' && character <= '9'; });
+  if (!all_ascii_digits) {
+    throw std::invalid_argument("expected non-negative sequence index for '" + segment + "' in --set '" + key_path +
+                                "'");
+  }
+  std::size_t element_index = 0;
+  try {
+    element_index = static_cast<std::size_t>(std::stoull(segment));
+  } catch (const std::exception&) {
+    throw std::invalid_argument("sequence index '" + segment + "' out of range [0, " + std::to_string(sequence_size) +
+                                ") in --set '" + key_path + "'");
+  }
+  if (element_index >= sequence_size) {
+    throw std::invalid_argument("sequence index '" + segment + "' out of range [0, " + std::to_string(sequence_size) +
+                                ") in --set '" + key_path + "'");
+  }
+  return element_index;
+}
+
 void apply_config_override(YAML::Node& document, const ConfigOverride& override_spec) {
   const std::vector<std::string> segments = split_override_key_path(override_spec.key_path);
   YAML::Node parsed_value;
@@ -514,15 +536,29 @@ void apply_config_override(YAML::Node& document, const ConfigOverride& override_
   YAML::Node current_node = document;
   for (std::size_t segment_index = 0; segment_index + 1 < segments.size(); ++segment_index) {
     const std::string& segment = segments[segment_index];
+    if (current_node.IsSequence()) {
+      const std::size_t element_index = parse_sequence_index(segment, current_node.size(), override_spec.key_path);
+      current_node.reset(current_node[element_index]);
+      if (!current_node.IsMap() && !current_node.IsSequence()) {
+        throw std::invalid_argument("cannot traverse through scalar sequence element '" + segment + "' in --set '" +
+                                    override_spec.key_path + "'");
+      }
+      continue;
+    }
     if (!current_node[segment] || current_node[segment].IsNull()) {
       current_node[segment] = YAML::Node(YAML::NodeType::Map);
-    } else if (!current_node[segment].IsMap()) {
-      throw std::invalid_argument("cannot traverse through non-mapping key '" + segment + "' in --set '" +
+    } else if (!current_node[segment].IsMap() && !current_node[segment].IsSequence()) {
+      throw std::invalid_argument("cannot traverse through scalar key '" + segment + "' in --set '" +
                                   override_spec.key_path + "'");
     }
     current_node.reset(current_node[segment]);
   }
-  current_node[segments.back()] = parsed_value;
+  if (current_node.IsSequence()) {
+    const std::size_t element_index = parse_sequence_index(segments.back(), current_node.size(), override_spec.key_path);
+    current_node[element_index] = parsed_value;
+  } else {
+    current_node[segments.back()] = parsed_value;
+  }
 }
 
 ExperimentConfig parse_experiment_document(const YAML::Node& document) {

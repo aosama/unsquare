@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <numeric>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "mlx_test_support.hpp"
 #include "mixbench/gpt2_model.hpp"
@@ -97,6 +99,94 @@ TEST_P(Gpt2ModelTest, should_reject_an_unknown_hugging_face_tensor) {
   mixbench::NamedParameters weights = support::make_tiny_hugging_face_weights(shape, 4, GetParam());
   weights.emplace("lm_head.weight", mx::zeros({shape.vocabulary_size, shape.d_model}, mx::float32));
   EXPECT_THROW(mixbench::import_hugging_face_gpt2(weights, shape.head_count, GetParam()), std::invalid_argument);
+}
+
+TEST_P(Gpt2ModelTest, should_match_gradients_with_gradient_checkpointing) {
+  support::TinyGpt2Shape shape;
+  shape.layer_count = 2;
+  const mx::Device device = GetParam();
+  const mixbench::ImportedGpt2 imported =
+      mixbench::import_hugging_face_gpt2(support::make_tiny_hugging_face_weights(shape, 17, device), shape.head_count,
+                                         device);
+  const mixbench::Gpt2ModelSpec spec = softmax_spec(imported);
+  const mx::array tokens = support::tiny_token_batch(2, 6, shape.vocabulary_size, 19, device);
+
+  std::vector<std::string> names;
+  std::vector<mx::array> values;
+  for (const auto& [name, value] : imported.parameters) {
+    names.push_back(name);
+    values.push_back(value);
+  }
+  std::vector<int> argnums(names.size());
+  std::iota(argnums.begin(), argnums.end(), 0);
+
+  auto eval_loss_and_grads = [&](bool checkpointing) {
+    mixbench::Gpt2ForwardOptions options;
+    options.is_training = true;
+    options.gradient_checkpointing = checkpointing;
+    auto loss_fn = [&](const std::vector<mx::array>& args) -> std::vector<mx::array> {
+      mixbench::NamedParameters params;
+      for (std::size_t i = 0; i < names.size(); ++i) {
+        params.insert_or_assign(names[i], args[i]);
+      }
+      return {mixbench::language_model_mean_nll(spec, params, tokens, options, device)};
+    };
+    auto [outputs, grads] = mx::value_and_grad(loss_fn, argnums)(values);
+    mx::eval(outputs);
+    mx::eval(grads);
+    return std::make_pair(outputs.at(0), grads);
+  };
+
+  const auto [plain_loss, plain_grads] = eval_loss_and_grads(false);
+  const auto [ckpt_loss, ckpt_grads] = eval_loss_and_grads(true);
+  EXPECT_NEAR(plain_loss.item<float>(), ckpt_loss.item<float>(), 1e-5f);
+  ASSERT_EQ(plain_grads.size(), ckpt_grads.size());
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    EXPECT_TRUE(support::is_close(support::to_host_floats(ckpt_grads[i]),
+                                  support::widen_to_double(support::to_host_floats(plain_grads[i])), 1e-4, 1e-4))
+        << names[i];
+  }
+
+  // With non-zero dropout, ScopedDropoutKey must draw identical keep masks on
+  // forward and checkpoint recomputation so gradients match finite differences.
+  mixbench::Gpt2ForwardOptions dropout_options;
+  dropout_options.is_training = true;
+  dropout_options.residual_dropout_probability = 0.25f;
+  dropout_options.attention_dropout_probability = 0.25f;
+  dropout_options.gradient_checkpointing = true;
+  const std::string probe_name = "blocks.0.mlp.down_bias";
+  const auto probe_it = std::find(names.begin(), names.end(), probe_name);
+  ASSERT_NE(probe_it, names.end());
+  const int probe_index = static_cast<int>(probe_it - names.begin());
+  auto dropout_loss = [&](const std::vector<mx::array>& args) -> std::vector<mx::array> {
+    mixbench::NamedParameters params;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+      params.insert_or_assign(names[i], args[i]);
+    }
+    return {mixbench::language_model_mean_nll(spec, params, tokens, dropout_options, device)};
+  };
+  mx::random::seed(1234);
+  auto [dropout_out, dropout_grads] = mx::value_and_grad(dropout_loss, {probe_index})(values);
+  mx::eval(dropout_out);
+  mx::eval(dropout_grads);
+  const std::vector<float> analytic = support::to_host_floats(dropout_grads.at(0));
+  const float eps = 1e-3f;
+  std::vector<float> base = support::to_host_floats(values[static_cast<std::size_t>(probe_index)]);
+  for (std::size_t coord = 0; coord < base.size(); ++coord) {
+    auto eval_perturbed = [&](float delta) {
+      std::vector<float> shifted = base;
+      shifted[coord] += delta;
+      std::vector<mx::array> args = values;
+      args[static_cast<std::size_t>(probe_index)] =
+          support::to_device_array(shifted, values[static_cast<std::size_t>(probe_index)].shape(), device);
+      mx::random::seed(1234);
+      const mx::array loss = dropout_loss(args).at(0);
+      mx::eval(loss);
+      return loss.item<float>();
+    };
+    const float numeric = (eval_perturbed(eps) - eval_perturbed(-eps)) / (2.0f * eps);
+    EXPECT_NEAR(analytic[coord], numeric, 2e-3f) << "coord " << coord;
+  }
 }
 
 MIXBENCH_INSTANTIATE_DEVICE_TESTS(Gpt2ModelTest);

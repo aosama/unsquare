@@ -1,0 +1,13 @@
+# #33 / #27 / #30: closeness probes (induction, MQAR, per-position NLL/KL) on the
+# Hedgehog w=64, sink_tokens=4 Stage-A early checkpoint (5M tokens).
+extends: probes-gpt2-pretrained.yaml
+methods:
+  hedgehog:
+    window_size: 64
+    sink_tokens: 4
+    feature_map_init: kaiming
+    window_gate_initial_value: 0.1
+probes:
+  mixer: hedgehog
+  checkpoint_path: checkpoints/e1-hedgehog-w64-sink4-stage-a-early.stage-A.safetensors
+  output_directory: runs/probes/e1-hedgehog-w64-sink4-stage-a-early

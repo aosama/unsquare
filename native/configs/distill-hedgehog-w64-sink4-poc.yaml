@@ -1,0 +1,65 @@
+# #33 PoC (<1h end-to-end): matched 10M-token (306-step: 122 A + 122 B + 62 C) Hedgehog
+# w=64, sink_tokens=4 conversion from the matched 10M-token WikiText-103 softmax control,
+# trained in tf32 (~21 min on GPU); evaluated, probed, and leakage-audited in strict float32.
+extends: distill-hedgehog-w64.yaml
+compute:
+  matmul_precision: tf32
+distillation:
+  teacher:
+    checkpoint_path: checkpoints/softmax-control-wikitext103-poc10m.stage-C.safetensors
+  run_name: e1-hedgehog-w64-sink4-poc10m
+  wall_clock_budget_seconds: 3600
+  stages:
+    - name: A
+      enabled: true
+      objective: layer_output_matching
+      comparison_point: before_output_projection
+      budget_steps: 122
+      warmup_steps: 20
+      weight_decay: 0.0
+      gradient_clip_norm: 1.0
+      loss_scale: 1000
+      log_every_steps: 10
+      validate_every_steps: 60
+      learning_rate_groups:
+        - name: feature_maps
+          select: ["blocks.*.mixer.query_feature_map_weight", "blocks.*.mixer.key_feature_map_weight"]
+          peak: 1.0e-2
+          floor: 1.0e-2
+        - {name: window_gates, select: ["blocks.*.mixer.window_gate_logit"], peak: 1.0e-2, floor: 1.0e-2}
+    - name: B
+      enabled: true
+      objective: logit_kl
+      budget_steps: 122
+      warmup_steps: 20
+      weight_decay: 0.05
+      gradient_clip_norm: 1.0
+      log_every_steps: 10
+      validate_every_steps: 60
+      learning_rate_groups:
+        - name: feature_maps
+          select: ["blocks.*.mixer.query_feature_map_weight", "blocks.*.mixer.key_feature_map_weight"]
+          peak: 1.0e-4
+          floor: 1.0e-5
+          weight_decay: 0.0
+        - {name: mixer, select: [mixer], peak: 1.0e-4, floor: 1.0e-5}
+        - {name: backbone, select: [backbone], peak: 1.0e-5, floor: 1.0e-5}
+    - name: C
+      enabled: true
+      objective: cross_entropy
+      budget_steps: 62
+      warmup_steps: 10
+      weight_decay: 0.05
+      gradient_clip_norm: 1.0
+      log_every_steps: 10
+      validate_every_steps: 62
+      embedding_dropout: 0.1
+      residual_dropout: 0.1
+      learning_rate_groups:
+        - name: feature_maps
+          select: ["blocks.*.mixer.query_feature_map_weight", "blocks.*.mixer.key_feature_map_weight"]
+          peak: 1.0e-4
+          floor: 1.0e-5
+          weight_decay: 0.0
+        - {name: mixer, select: [mixer], peak: 1.0e-4, floor: 1.0e-5}
+        - {name: backbone, select: [backbone], peak: 1.0e-5, floor: 1.0e-5}

@@ -1,0 +1,13 @@
+# #33 / #27 / #30: test perplexity of the converted Hedgehog w=64, sink_tokens=4 model
+# (distill-hedgehog-w64.yaml, stage C) on WikiText-2 test.
+extends: eval-gpt2-baseline-gpu.yaml
+methods:
+  hedgehog:
+    window_size: 64
+    sink_tokens: 4
+    feature_map_init: kaiming
+    window_gate_initial_value: 0.1
+eval:
+  mixer: hedgehog
+  micro_batch: 8
+  checkpoint_path: checkpoints/e1-hedgehog-w64-sink4.stage-C.safetensors

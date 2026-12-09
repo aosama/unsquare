@@ -1,0 +1,20 @@
+# #33 / #28 / #30: closeness probes (induction, MQAR, per-position NLL/KL) on the
+# Gated DeltaNet + sliding_window (w=64, sink_tokens=4) hybrid Stage-A early checkpoint (5M tokens).
+extends: probes-gpt2-pretrained.yaml
+methods:
+  gated_delta:
+    chunk_size: 64
+    shortest_half_life_tokens: 16
+    longest_half_life_tokens: 1024
+    initial_write_strength: 0.5
+    initial_readout_scale: 1.0
+  sliding_window:
+    window_size: 64
+    sink_tokens: 4
+  layered:
+    layer_mixers: [gated_delta, sliding_window, gated_delta, sliding_window, gated_delta, sliding_window,
+                   gated_delta, sliding_window, gated_delta, sliding_window, gated_delta, sliding_window]
+probes:
+  mixer: layered
+  checkpoint_path: checkpoints/e2-gated-delta-window-hybrid-sink4-stage-a-early.stage-A.safetensors
+  output_directory: runs/probes/e2-gated-delta-window-hybrid-sink4-stage-a-early

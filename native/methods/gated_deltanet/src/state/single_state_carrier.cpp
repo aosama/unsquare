@@ -529,9 +529,9 @@ CarriedReadout SingleStateCarrier::carry(const ChunkStateTerms& terms, mx::Strea
   const bool matching_floating_dtypes =
       terms.state_transitions.dtype() == terms.state_writes.dtype() &&
       mx::issubdtype(terms.state_transitions.dtype(), mx::floating);
-  const bool can_use_metal = mx::to_stream(stream).device == mx::Device::gpu && matching_floating_dtypes &&
-                             batch_size > 0 && head_count > 0 && chunk_count > 0 && key_width > 0 &&
-                             key_width <= kMetalMaxStateDim && value_width > 0;
+  const bool can_use_metal = mx::metal::is_available() && mx::to_stream(stream).device == mx::Device::gpu &&
+                             matching_floating_dtypes && batch_size > 0 && head_count > 0 && chunk_count > 0 &&
+                             key_width > 0 && key_width <= kMetalMaxStateDim && value_width > 0;
   if (can_use_metal) {
     const std::vector<mx::array> scanned_states =
         affine_matrix_scan_metal(terms.state_transitions, terms.state_writes, stream);

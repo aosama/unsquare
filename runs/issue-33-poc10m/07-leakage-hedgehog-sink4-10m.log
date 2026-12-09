@@ -1,0 +1,11 @@
+[heartbeat] leakage 0.7% tests A-C original elapsed 0s ETA 0m00s
+[heartbeat] leakage 47.2% test C shuffled tail elapsed 5s ETA 0m05s
+[heartbeat] leakage 93.8% test D random tail elapsed 10s ETA 0m00s
+[heartbeat] leakage 100.0% test E prefix 777 elapsed 10s ETA 0m00s
+hedgehog (checkpoints/e1-hedgehog-w64-sink4-poc10m.stage-C.safetensors) (24 blocks):
+  A. loss at position 0 (no context; honest ~6-8): 6.4930
+  B. mean loss, first 64 positions:                 3.4845
+  C. loss before split, orig vs future-shuffled:    3.4845 vs 3.6319 (delta 0.1474)
+  D. past-logit change when tail randomized:        0.000000 (strictly causal: 0)
+  E. logit change when only a prefix is given:      0.010849 (prefix-consistent: ~0)
+  -> causal-consistent

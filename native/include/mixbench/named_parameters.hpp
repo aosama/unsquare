@@ -2,6 +2,7 @@
 
 #include <map>
 #include <string>
+#include <string_view>
 
 #include <mlx/mlx.h>
 
@@ -18,7 +19,7 @@ std::string prefixed_name(const std::string& prefix, const std::string& name);
 
 // Looks a parameter up by its full name and checks its shape.
 // Throws std::invalid_argument naming the parameter when it is missing or has another shape.
-const mlx::core::array& require_parameter(const NamedParameters& parameters, const std::string& full_name,
+const mlx::core::array& require_parameter(const NamedParameters& parameters, std::string_view full_name,
                                           const mlx::core::Shape& expected_shape);
 
 // Adds every parameter of `source` under `prefix` to `destination`; throws on a duplicate name.

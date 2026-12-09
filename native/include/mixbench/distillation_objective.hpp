@@ -34,6 +34,7 @@ struct StudentLossInputs {
   mlx::core::array token_ids;
   TeacherSignals teacher;
   mlx::core::StreamOrDevice stream;
+  bool gradient_checkpointing = false;
 };
 
 // The function value_and_grad differentiates: trainable tensors in, and out

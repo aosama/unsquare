@@ -1,0 +1,18 @@
+# #33 / #27 / #30: closeness probes on the converted Hedgehog w=64, sink_tokens=4 model
+# (distill-hedgehog-w64.yaml, stage C), measuring KL against both pretrained GPT-2 and the
+# matched 80M-token WikiText-103 softmax control.
+extends: probes-gpt2-pretrained.yaml
+methods:
+  hedgehog:
+    window_size: 64
+    sink_tokens: 4
+    feature_map_init: kaiming
+    window_gate_initial_value: 0.1
+probes:
+  mixer: hedgehog
+  checkpoint_path: checkpoints/e1-hedgehog-w64-sink4.stage-C.safetensors
+  output_directory: runs/probes/e1-hedgehog-w64-sink4-converted
+  position_loss:
+    references:
+      - {label: pretrained, checkpoint_path: ""}
+      - {label: softmax_control_wt103, checkpoint_path: checkpoints/softmax-control-wikitext103.stage-C.safetensors}

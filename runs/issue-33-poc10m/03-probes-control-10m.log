@@ -1,0 +1,53 @@
+[heartbeat] induction 0.4% repeat length 16 elapsed 0s ETA 0m00s
+[heartbeat] induction 77.7% repeat length 511 elapsed 5s ETA 0m01s
+[heartbeat] induction 98.4% repeat length 511 elapsed 10s ETA 0m00s
+[heartbeat] induction 100.0% repeat length 511 elapsed 10s ETA 0m00s
+[heartbeat] mqar 0.4% pairs 4 elapsed 0s ETA 0m00s
+[heartbeat] mqar 100.0% pairs 256 elapsed 4s ETA 0m00s
+[heartbeat] position-loss 0.4% blocks 1/277 elapsed 0s ETA 0m00s
+[heartbeat] position-loss 9.4% blocks 26/277 elapsed 5s ETA 0m48s
+[heartbeat] position-loss 18.4% blocks 51/277 elapsed 10s ETA 0m44s
+[heartbeat] position-loss 27.4% blocks 76/277 elapsed 15s ETA 0m40s
+[heartbeat] position-loss 36.5% blocks 101/277 elapsed 20s ETA 0m35s
+[heartbeat] position-loss 45.5% blocks 126/277 elapsed 25s ETA 0m30s
+[heartbeat] position-loss 54.5% blocks 151/277 elapsed 30s ETA 0m25s
+[heartbeat] position-loss 63.5% blocks 176/277 elapsed 35s ETA 0m20s
+[heartbeat] position-loss 72.6% blocks 201/277 elapsed 40s ETA 0m15s
+[heartbeat] position-loss 81.6% blocks 226/277 elapsed 45s ETA 0m10s
+[heartbeat] position-loss 90.6% blocks 251/277 elapsed 50s ETA 0m05s
+[heartbeat] position-loss 99.6% blocks 276/277 elapsed 55s ETA 0m00s
+[heartbeat] position-loss 100.0% blocks 277/277 elapsed 55s ETA 0m00s
+# Probes: softmax (checkpoints/softmax-control-wikitext103-poc10m.stage-C.safetensors)
+
+## Induction (second copy excludes its first token)
+
+| repeat length | sequences | first-copy NLL | second-copy NLL | second-copy top-1 |
+|---|---|---|---|---|
+| 16 | 64 | 14.3791 | 0.7894 | 0.9490 |
+| 64 | 64 | 13.2040 | 0.2193 | 0.9883 |
+| 256 | 64 | 12.5774 | 0.1332 | 0.9891 |
+| 511 | 64 | 12.3768 | 0.1362 | 0.9865 |
+
+## MQAR
+
+| pairs | queries | sequences | accuracy |
+|---|---|---|---|
+| 4 | 4 | 32 | 0.6875 |
+| 8 | 8 | 32 | 0.7812 |
+| 16 | 16 | 32 | 0.8203 |
+| 32 | 32 | 32 | 0.7832 |
+| 64 | 64 | 32 | 0.6919 |
+| 128 | 64 | 32 | 0.5693 |
+| 256 | 64 | 32 | 0.4116 |
+
+Gate not applied: whether MQAR on GPT-2 can measure recall at all is decided on pretrained GPT-2 (probes-gpt2-pretrained.yaml), not on this model. Read this curve against the teacher's.
+
+## Per-position loss over 277 blocks
+
+| positions | mean NLL | KL to pretrained |
+|---|---|---|
+| 0-63 | 3.5788 | 0.9870 |
+| 64-255 | 3.1110 | 0.6723 |
+| 256-1022 | 2.9255 | 0.4310 |
+
+

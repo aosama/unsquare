@@ -90,6 +90,12 @@ struct DistillationConfig {
   int stop_after_steps = 0;
   // Validation uses the first N validation blocks; 0 means the whole split.
   int validation_block_count = 0;
+  // Recomputes each transformer block during backward via mx::checkpoint,
+  // reducing activation memory by ~layer_count with identical gradients.
+  bool gradient_checkpointing = false;
+  // Keeps accumulated gradients, AdamW moments, and loaded teacher weights in
+  // host/unified memory and tightens the GPU buffer cache for low-VRAM GPUs.
+  bool cpu_optimizer_offload = false;
   std::vector<DistillationStageConfig> stages;
 };
 
