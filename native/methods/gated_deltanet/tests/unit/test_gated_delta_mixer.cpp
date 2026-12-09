@@ -175,4 +175,111 @@ TEST(GatedDeltaMixerFactory, should_build_from_an_empty_section_and_reject_a_mis
   EXPECT_THROW(mixbench::make_token_mixer("gated_delta", {}), std::invalid_argument);
   EXPECT_THROW(mixbench::make_token_mixer("gated_delta", {{"gated_delta", "chunk_size: 0\n"}}), std::invalid_argument);
   EXPECT_THROW(gated_deltanet::GatedDeltaMixer(settings_with_chunk(-1)), std::invalid_argument);
+  EXPECT_THROW(mixbench::make_token_mixer("gated_delta", {{"gated_delta", "sink_tokens: 4\n"}}), std::invalid_argument);
+  EXPECT_THROW(
+      mixbench::make_token_mixer("gated_delta", {{"gated_delta", "window_size: 4\nwindow_gate_initial_value: 1.0\n"}}),
+      std::invalid_argument);
+  const auto hybrid = mixbench::make_token_mixer(
+      "gated_delta",
+      {{"gated_delta",
+        "chunk_size: 4\nwindow_size: 4\nsink_tokens: 2\nwindow_gate_initial_value: 0.8\nkey_reused_gate_init: true\n"}});
+  EXPECT_EQ(hybrid->name(), "gated_delta");
+}
+
+TEST_P(GatedDeltaMixerTest, should_match_softmax_inside_window_and_match_incremental_decode_and_causality) {
+  const support::TinyGpt2Shape shape;
+  const mx::Device device = GetParam();
+  gated_deltanet::GatedDeltaSettings settings;
+  settings.chunk_size = 4;
+  settings.window_size = 4;
+  settings.sink_tokens = 2;
+  settings.window_gate_initial_value = 0.7;
+  settings.key_reused_gate_init = true;
+
+  const gated_deltanet::GatedDeltaMixer hybrid_mixer(settings);
+  const mixbench::softmax_attention::SoftmaxAttentionMixer softmax_mixer;
+  const mixbench::NamedParameters hf_weights = support::make_tiny_hugging_face_weights(shape, 19, device);
+  mixbench::ImportedGpt2 hybrid = mixbench::transplant_mixers(hf_weights, shape.head_count, hybrid_mixer, device);
+  const mixbench::ImportedGpt2 softmax =
+      mixbench::transplant_mixers(hf_weights, shape.head_count, softmax_mixer, device);
+
+  // LIGER key-reused decay gate must be non-zero, finite, and scaled to 0.1 / sqrt(d_model).
+  const std::vector<double> decay_w = host_tensor(hybrid.parameters, "decay_gate_weight");
+  double sum_sq = 0.0;
+  for (double v : decay_w) {
+    ASSERT_TRUE(std::isfinite(v));
+    sum_sq += v * v;
+  }
+  const double expected_rms = 0.1 / std::sqrt(static_cast<double>(shape.d_model));
+  EXPECT_NEAR(std::sqrt(sum_sq / static_cast<double>(decay_w.size())), expected_rms, 1e-4);
+
+  // Positions 0 .. window_size + sink_tokens - 1 (0..5) must match exact softmax attention bit-closely.
+  const int token_count = 15;
+  const mx::array hidden = random_hidden(1, token_count, shape.d_model, 41, device);
+  const mx::array hybrid_out = hybrid_mixer.mix(hybrid.parameters, 0, hybrid.architecture, hidden, {}, device);
+  const mx::array softmax_out = softmax_mixer.mix(softmax.parameters, 0, softmax.architecture, hidden, {}, device);
+  const std::vector<float> hybrid_host = support::to_host_floats(hybrid_out);
+  const std::vector<float> softmax_host = support::to_host_floats(softmax_out);
+  const std::size_t exact_prefix = static_cast<std::size_t>((settings.window_size + settings.sink_tokens) * shape.d_model);
+  EXPECT_TRUE(support::is_close(std::vector<float>(hybrid_host.begin(), hybrid_host.begin() + exact_prefix),
+                                support::widen_to_double(std::vector<float>(softmax_host.begin(),
+                                                                            softmax_host.begin() + exact_prefix)),
+                                1e-4, 1e-4));
+
+  // Incremental decode must match full-sequence mix across window & sink boundaries.
+  std::unique_ptr<mixbench::MixerDecodeState> decode =
+      hybrid_mixer.create_decode_state(hybrid.parameters, 0, hybrid.architecture, 1, device);
+  ASSERT_NE(decode, nullptr);
+  std::vector<mx::array> decoded_rows;
+  for (int t = 0; t < token_count; ++t) {
+    const mx::array token = mx::squeeze(mx::slice(hidden, {0, t, 0}, {1, t + 1, shape.d_model}, device), 1, device);
+    mx::array step_out = decode->step(token);
+    std::vector<mx::array> to_eval = decode->state_tensors();
+    to_eval.push_back(step_out);
+    mx::eval(to_eval);
+    decoded_rows.push_back(mx::expand_dims(step_out, 1, device));
+  }
+  const mx::array decoded_seq = mx::concatenate(decoded_rows, 1, device);
+  EXPECT_TRUE(support::is_close(support::to_host_floats(decoded_seq), support::widen_to_double(hybrid_host), 1e-4, 1e-4));
+
+  // Causality check: perturbing the last token must not change positions 0..token_count-2.
+  std::vector<float> perturbed_host = support::to_host_floats(hidden);
+  for (int c = 0; c < shape.d_model; ++c) {
+    perturbed_host[static_cast<std::size_t>((token_count - 1) * shape.d_model + c)] += 3.0f;
+  }
+  const mx::array perturbed_hidden = support::to_device_array(perturbed_host, {1, token_count, shape.d_model}, device);
+  const std::vector<float> perturbed_out =
+      support::to_host_floats(hybrid_mixer.mix(hybrid.parameters, 0, hybrid.architecture, perturbed_hidden, {}, device));
+  const std::size_t past_entries = static_cast<std::size_t>((token_count - 1) * shape.d_model);
+  EXPECT_TRUE(support::is_close(std::vector<float>(perturbed_out.begin(), perturbed_out.begin() + past_entries),
+                                support::widen_to_double(std::vector<float>(hybrid_host.begin(),
+                                                                            hybrid_host.begin() + past_entries)),
+                                1e-5, 1e-5));
+
+  // Gradient check on window_gate_logit: non-zero when N > w + s, zero when N <= w + s.
+  const mx::array gate_param = hybrid.parameters.at("blocks.0.mixer.window_gate_logit");
+  auto gate_loss = [&](const mx::array& test_hidden) {
+    auto fn = [&](const std::vector<mx::array>& args) -> std::vector<mx::array> {
+      mixbench::NamedParameters params = hybrid.parameters;
+      params.insert_or_assign("blocks.0.mixer.window_gate_logit", args[0]);
+      const mx::array out = hybrid_mixer.mix(params, 0, hybrid.architecture, test_hidden, {}, device);
+      return {mx::sum(mx::square(out, device), device)};
+    };
+    auto [out, grads] = mx::value_and_grad(fn, {0})({gate_param});
+    mx::eval(out);
+    mx::eval(grads);
+    return support::to_host_floats(grads[0]);
+  };
+  const std::vector<float> long_grad = gate_loss(hidden);
+  double long_grad_abs = 0.0;
+  for (float g : long_grad) {
+    ASSERT_TRUE(std::isfinite(g));
+    long_grad_abs += std::abs(g);
+  }
+  EXPECT_GT(long_grad_abs, 1e-4);
+
+  const mx::array short_hidden = random_hidden(1, settings.window_size + settings.sink_tokens, shape.d_model, 42, device);
+  for (float g : gate_loss(short_hidden)) {
+    EXPECT_EQ(g, 0.0f);
+  }
 }

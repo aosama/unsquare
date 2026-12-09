@@ -1,0 +1,76 @@
+distillation plan: 1 enabled stages, 30 steps, 32768 tokens per step
+stage A (layer_output_matching) steps 30, 32768 tokens per step, starting at step 0
+[heartbeat] distill 0.0% stage A step 1/30 micro 1/32 elapsed 0s ETA unknown
+[heartbeat] distill 0.0% stage A step 1/30 micro 19/32 elapsed 5s ETA unknown
+[heartbeat] distill 3.3% stage A step 2/30 micro 7/32 elapsed 10s ETA 4m50s
+[heartbeat] distill 3.3% stage A step 2/30 micro 28/32 elapsed 15s ETA 7m15s
+[heartbeat] distill 6.7% stage A step 3/30 micro 16/32 elapsed 20s ETA 4m40s
+[heartbeat] distill 10.0% stage A step 4/30 micro 4/32 elapsed 25s ETA 3m45s
+[heartbeat] distill 10.0% stage A step 4/30 micro 24/32 elapsed 30s ETA 4m30s
+[heartbeat] distill 13.3% stage A step 5/30 micro 12/32 elapsed 35s ETA 3m47s
+[heartbeat] distill 16.7% stage A step 6/30 micro 1/32 elapsed 40s ETA 3m20s
+[heartbeat] distill 16.7% stage A step 6/30 micro 21/32 elapsed 45s ETA 3m45s
+[heartbeat] distill 20.0% stage A step 7/30 micro 9/32 elapsed 50s ETA 3m20s
+[heartbeat] distill 20.0% stage A step 7/30 micro 30/32 elapsed 55s ETA 3m40s
+[heartbeat] distill 23.3% stage A step 8/30 micro 17/32 elapsed 60s ETA 3m17s
+[heartbeat] distill 26.7% stage A step 9/30 micro 5/32 elapsed 65s ETA 2m58s
+[heartbeat] distill 26.7% stage A step 9/30 micro 26/32 elapsed 70s ETA 3m12s
+[heartbeat] distill 30.0% stage A step 10/30 micro 14/32 elapsed 75s ETA 2m55s
+stage A step 10/30 global 10/30 loss 1.4805e+00 tok/s 4122 lr delta_gates=5.00e-03 relmse 8.48e-02 2.31e-01 5.25e-02 5.41e-02 3.40e-02 1.44e-01 1.07e-01 1.77e-01 7.31e-02 1.99e-01 1.96e-01 1.28e-01
+[heartbeat] distill 33.3% stage A step 11/30 micro 2/32 elapsed 80s ETA 2m40s
+[heartbeat] distill 33.3% stage A step 11/30 micro 23/32 elapsed 85s ETA 2m50s
+[heartbeat] distill 36.7% stage A step 12/30 micro 11/32 elapsed 90s ETA 2m35s
+[heartbeat] distill 36.7% stage A step 12/30 micro 31/32 elapsed 95s ETA 2m44s
+[heartbeat] distill 40.0% stage A step 13/30 micro 19/32 elapsed 100s ETA 2m30s
+[heartbeat] distill 43.3% stage A step 14/30 micro 7/32 elapsed 105s ETA 2m17s
+[heartbeat] distill 43.3% stage A step 14/30 micro 28/32 elapsed 110s ETA 2m23s
+[heartbeat] distill 46.7% stage A step 15/30 micro 15/32 elapsed 115s ETA 2m11s
+[heartbeat] distill 50.0% stage A step 16/30 micro 4/32 elapsed 120s ETA 2m00s
+[heartbeat] distill 50.0% stage A step 16/30 micro 24/32 elapsed 125s ETA 2m05s
+[heartbeat] distill 53.3% stage A step 17/30 micro 12/32 elapsed 130s ETA 1m53s
+[heartbeat] distill 53.3% stage A step 17/30 micro 32/32 elapsed 135s ETA 1m58s
+[heartbeat] distill 56.7% stage A step 18/30 micro 20/32 elapsed 140s ETA 1m47s
+[heartbeat] distill 60.0% stage A step 19/30 micro 8/32 elapsed 145s ETA 1m36s
+[heartbeat] distill 60.0% stage A step 19/30 micro 29/32 elapsed 150s ETA 1m40s
+[heartbeat] distill 63.3% stage A step 20/30 micro 17/32 elapsed 155s ETA 1m29s
+stage A step 20/30 global 20/30 loss 1.3145e+00 tok/s 4132 lr delta_gates=1.00e-02 relmse 6.36e-02 1.75e-01 2.58e-02 4.14e-02 2.52e-02 1.36e-01 9.45e-02 1.66e-01 6.62e-02 1.94e-01 2.01e-01 1.26e-01
+[heartbeat] distill 66.7% stage A step 21/30 micro 5/32 elapsed 160s ETA 1m20s
+[heartbeat] distill 66.7% stage A step 21/30 micro 26/32 elapsed 165s ETA 1m22s
+[heartbeat] distill 70.0% stage A step 22/30 micro 14/32 elapsed 170s ETA 1m12s
+[heartbeat] distill 73.3% stage A step 23/30 micro 2/32 elapsed 175s ETA 1m03s
+[heartbeat] distill 73.3% stage A step 23/30 micro 22/32 elapsed 180s ETA 1m05s
+[heartbeat] distill 76.7% stage A step 24/30 micro 10/32 elapsed 185s ETA 0m56s
+[heartbeat] distill 76.7% stage A step 24/30 micro 31/32 elapsed 190s ETA 0m57s
+[heartbeat] distill 80.0% stage A step 25/30 micro 19/32 elapsed 195s ETA 0m48s
+[heartbeat] distill 83.3% stage A step 26/30 micro 5/32 elapsed 200s ETA 0m40s
+[heartbeat] distill 83.3% stage A step 26/30 micro 25/32 elapsed 205s ETA 0m41s
+[heartbeat] distill 86.7% stage A step 27/30 micro 13/32 elapsed 210s ETA 0m32s
+[heartbeat] distill 90.0% stage A step 28/30 micro 1/32 elapsed 215s ETA 0m23s
+[heartbeat] distill 90.0% stage A step 28/30 micro 21/32 elapsed 220s ETA 0m24s
+[heartbeat] distill 93.3% stage A step 29/30 micro 8/32 elapsed 225s ETA 0m16s
+[heartbeat] distill 93.3% stage A step 29/30 micro 29/32 elapsed 230s ETA 0m16s
+[heartbeat] distill 96.7% stage A step 30/30 micro 16/32 elapsed 235s ETA 0m08s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 239s ETA 0m00s
+stage A step 30/30 global 30/30 loss 1.2399e+00 tok/s 4095 lr delta_gates=1.00e-02 relmse 5.45e-02 1.39e-01 2.20e-02 3.74e-02 2.14e-02 1.38e-01 9.08e-02 1.66e-01 6.65e-02 1.84e-01 1.97e-01 1.22e-01
+[heartbeat] validate 0.4% blocks 1/242 elapsed 0s ETA 0m00s
+[heartbeat] validate 12.4% blocks 30/242 elapsed 5s ETA 0m36s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 245s ETA 0m00s
+[heartbeat] validate 24.4% blocks 59/242 elapsed 10s ETA 0m31s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 250s ETA 0m00s
+[heartbeat] validate 36.4% blocks 88/242 elapsed 15s ETA 0m26s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 255s ETA 0m00s
+[heartbeat] validate 48.3% blocks 117/242 elapsed 20s ETA 0m21s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 260s ETA 0m00s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 265s ETA 0m00s
+[heartbeat] validate 60.3% blocks 146/242 elapsed 25s ETA 0m16s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 270s ETA 0m00s
+[heartbeat] validate 72.3% blocks 175/242 elapsed 30s ETA 0m11s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 275s ETA 0m00s
+[heartbeat] validate 84.3% blocks 204/242 elapsed 35s ETA 0m06s
+[heartbeat] distill 100.0% stage A step 30/30 elapsed 280s ETA 0m00s
+[heartbeat] validate 96.3% blocks 233/242 elapsed 41s ETA 0m01s
+[heartbeat] validate 100.0% blocks 242/242 elapsed 42s ETA 0m00s
+stage A step 30 val nll 3.3528 ppl 28.5814 kl 3.4676e-01 tokens 247566
+stage A done: 30 steps this run, last loss 1.23987, max loss 1.89783, tok/s 4116.28, saved e2-gated-delta-intralayer-w64-sink4-smoke30.stage-A.safetensors
+DISTILL done: completed, global step 30/30
+distillation stopped: completed

@@ -57,6 +57,9 @@ void validate_log_linear_gated_delta_settings(const LogLinearGatedDeltaSettings&
   if (settings.max_sequence_length < 1) {
     throw std::invalid_argument("log_linear_gated_delta max_sequence_length must be >= 1");
   }
+  if (settings.gated_delta.window_size > 0) {
+    throw std::invalid_argument("log_linear_gated_delta does not yet support intra-layer window_size > 0");
+  }
 }
 
 int level_count(const LogLinearGatedDeltaSettings& settings) {

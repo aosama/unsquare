@@ -1,0 +1,63 @@
+[heartbeat] induction 0.4% repeat length 16 elapsed 0s ETA 0m00s
+[heartbeat] induction 64.1% repeat length 256 elapsed 5s ETA 0m02s
+[heartbeat] induction 84.8% repeat length 511 elapsed 10s ETA 0m01s
+[heartbeat] induction 100.0% repeat length 511 elapsed 14s ETA 0m00s
+[heartbeat] mqar 0.4% pairs 4 elapsed 0s ETA 0m00s
+[heartbeat] mqar 84.4% pairs 128 elapsed 5s ETA 0m00s
+[heartbeat] mqar 100.0% pairs 256 elapsed 7s ETA 0m00s
+[heartbeat] position-loss 0.4% blocks 1/277 elapsed 0s ETA 0m00s
+[heartbeat] position-loss 5.4% blocks 15/277 elapsed 5s ETA 1m33s
+[heartbeat] position-loss 10.5% blocks 29/277 elapsed 10s ETA 1m31s
+[heartbeat] position-loss 15.5% blocks 43/277 elapsed 16s ETA 1m27s
+[heartbeat] position-loss 20.6% blocks 57/277 elapsed 21s ETA 1m22s
+[heartbeat] position-loss 25.6% blocks 71/277 elapsed 26s ETA 1m17s
+[heartbeat] position-loss 30.3% blocks 84/277 elapsed 31s ETA 1m13s
+[heartbeat] position-loss 35.4% blocks 98/277 elapsed 37s ETA 1m08s
+[heartbeat] position-loss 40.1% blocks 111/277 elapsed 42s ETA 1m03s
+[heartbeat] position-loss 44.8% blocks 124/277 elapsed 47s ETA 0m58s
+[heartbeat] position-loss 49.5% blocks 137/277 elapsed 52s ETA 0m53s
+[heartbeat] position-loss 54.2% blocks 150/277 elapsed 57s ETA 0m48s
+[heartbeat] position-loss 58.8% blocks 163/277 elapsed 62s ETA 0m43s
+[heartbeat] position-loss 63.5% blocks 176/277 elapsed 67s ETA 0m38s
+[heartbeat] position-loss 68.2% blocks 189/277 elapsed 72s ETA 0m33s
+[heartbeat] position-loss 72.9% blocks 202/277 elapsed 77s ETA 0m28s
+[heartbeat] position-loss 77.6% blocks 215/277 elapsed 82s ETA 0m23s
+[heartbeat] position-loss 82.3% blocks 228/277 elapsed 87s ETA 0m18s
+[heartbeat] position-loss 87.0% blocks 241/277 elapsed 92s ETA 0m13s
+[heartbeat] position-loss 91.7% blocks 254/277 elapsed 98s ETA 0m08s
+[heartbeat] position-loss 96.4% blocks 267/277 elapsed 103s ETA 0m03s
+[heartbeat] position-loss 100.0% blocks 277/277 elapsed 107s ETA 0m00s
+# Probes: gated_delta (checkpoints/e2-gated-delta-intralayer-w64-sink4-smoke30.stage-A.safetensors)
+
+## Induction (second copy excludes its first token)
+
+| repeat length | sequences | first-copy NLL | second-copy NLL | second-copy top-1 |
+|---|---|---|---|---|
+| 16 | 64 | 14.3791 | 0.7894 | 0.9490 |
+| 64 | 64 | 13.2040 | 0.6692 | 0.9705 |
+| 256 | 64 | 12.8083 | 12.8660 | 0.0050 |
+| 511 | 64 | 12.8739 | 12.7258 | 0.0020 |
+
+## MQAR
+
+| pairs | queries | sequences | accuracy |
+|---|---|---|---|
+| 4 | 4 | 32 | 0.6875 |
+| 8 | 8 | 32 | 0.7812 |
+| 16 | 16 | 32 | 0.8203 |
+| 32 | 32 | 32 | 0.3848 |
+| 64 | 64 | 32 | 0.0698 |
+| 128 | 64 | 32 | 0.0293 |
+| 256 | 64 | 32 | 0.0161 |
+
+Gate not applied: whether MQAR on GPT-2 can measure recall at all is decided on pretrained GPT-2 (probes-gpt2-pretrained.yaml), not on this model. Read this curve against the teacher's.
+
+## Per-position loss over 277 blocks
+
+| positions | mean NLL | KL to pretrained | KL to softmax_control_wt103 |
+|---|---|---|---|
+| 0-63 | 3.5788 | 0.9870 | 0.0000 |
+| 64-255 | 3.2614 | 0.7591 | 0.1637 |
+| 256-1022 | 3.3149 | 0.7199 | 0.4220 |
+
+

@@ -1,0 +1,101 @@
+# #34 PoC: intra-layer SlidingWindowWithSinks (w=64, s=4) + Gated DeltaNet with
+# LIGER-style key-reused decay-gate initialization on WikiText-103.
+# Runs Stage A (teacher-forced layer matching) + Stage B (logit KL) + Stage C (CE)
+# against the matched 10M-token WikiText-103 softmax control.
+compute:
+  device: gpu
+  matmul_precision: tf32
+  dtype: bfloat16
+gpt2:
+  head_count: 12
+  weights_path: weights/gpt2-small.safetensors
+data:
+  tokens_path: data/wikitext103-gpt2-tokens.safetensors
+methods:
+  gated_delta:
+    chunk_size: 64
+    shortest_half_life_tokens: 16.0
+    longest_half_life_tokens: 1024.0
+    initial_write_strength: 0.5
+    initial_readout_scale: 1.0
+    window_size: 64
+    sink_tokens: 4
+    window_gate_initial_value: 0.85
+    key_reused_gate_init: true
+distillation:
+  teacher:
+    checkpoint_path: checkpoints/softmax-control-wikitext103-poc10m.stage-C.safetensors
+  student:
+    mixer: gated_delta
+  micro_batch: 1
+  accumulation_steps: 32
+  gradient_checkpointing: true
+  cpu_optimizer_offload: true
+  seed: 42
+  resume: false
+  checkpoint_directory: checkpoints
+  run_name: e2-gated-delta-intralayer-w64-sink4-poc
+  save_every_steps: 25
+  wall_clock_budget_seconds: 7200
+  validation_block_count: 0
+  stages:
+    - name: A
+      enabled: true
+      objective: layer_output_matching
+      comparison_point: before_output_projection
+      budget_steps: 122
+      warmup_steps: 20
+      weight_decay: 0.0
+      gradient_clip_norm: 1.0
+      loss_scale: 1000
+      log_every_steps: 10
+      validate_every_steps: 60
+      learning_rate_groups:
+        - name: delta_gates
+          select:
+            - "blocks.*.mixer.decay_gate_*"
+            - "blocks.*.mixer.decay_rate_log"
+            - "blocks.*.mixer.write_gate_*"
+            - "blocks.*.mixer.readout_scale"
+            - "blocks.*.mixer.output_gate_weight"
+            - "blocks.*.mixer.window_gate_logit"
+          peak: 1.0e-2
+          floor: 1.0e-2
+    - name: B
+      enabled: true
+      objective: logit_kl
+      budget_steps: 122
+      warmup_steps: 20
+      weight_decay: 0.05
+      gradient_clip_norm: 1.0
+      log_every_steps: 10
+      validate_every_steps: 60
+      learning_rate_groups:
+        - name: mixer
+          select: [mixer]
+          peak: 1.0e-4
+          floor: 1.0e-5
+        - name: backbone
+          select: [backbone]
+          peak: 1.0e-5
+          floor: 1.0e-5
+    - name: C
+      enabled: true
+      objective: cross_entropy
+      budget_steps: 62
+      warmup_steps: 10
+      weight_decay: 0.05
+      gradient_clip_norm: 1.0
+      log_every_steps: 10
+      validate_every_steps: 62
+      embedding_dropout: 0.1
+      residual_dropout: 0.1
+      learning_rate_groups:
+        - name: mixer
+          select: [mixer]
+          peak: 1.0e-4
+          floor: 1.0e-5
+        - name: backbone
+          select: [backbone]
+          peak: 1.0e-5
+          floor: 1.0e-5
