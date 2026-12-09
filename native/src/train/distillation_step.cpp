@@ -28,9 +28,11 @@ MicroBatchResult differentiate_micro_batch(const NamedParameters& student_parame
                            frozen_parameters(student_parameters, trainable_names),
                            trainable_names,
                            token_ids,
-                           compute_teacher_signals(*request.teacher, *request.stage, token_ids, stream),
+                           compute_teacher_signals(*request.teacher, *request.stage, token_ids, stream,
+                                                   request.compute_dtype),
                            stream,
-                           request.gradient_checkpointing};
+                           request.gradient_checkpointing,
+                           request.compute_dtype};
   const std::function<std::vector<mx::array>(const std::vector<mx::array>&)> loss_function(
       StudentDistillationLoss(std::move(inputs)));
   std::vector<int> argument_numbers(trainable_names.size());

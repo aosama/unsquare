@@ -75,9 +75,12 @@ std::optional<MixerOutputs> LogLinearGatedDeltaMixer::mix_with_pre_projection(
   const gated_deltanet::DeltaRuleSequence sequence = gated_deltanet::delta_rule_sequence(
       attention_heads, gated_deltanet::token_gates(gate_parameters, normalized_hidden, stream),
       gate_parameters.readout_scale, stream);
-  const mx::array mixed_heads = chunkwise_log_linear_gated_delta_rule(
+  const mx::array raw_mixed_heads = chunkwise_log_linear_gated_delta_rule(
       sequence, level_weights(level_mix, normalized_hidden, architecture.head_count, level_count(settings_), stream),
       settings_.gated_delta.chunk_size, gated_deltanet::GateValueCheck::Unchecked, stream).outputs;
+  const mx::array mixed_heads = raw_mixed_heads.dtype() == normalized_hidden.dtype()
+                                    ? raw_mixed_heads
+                                    : mx::astype(raw_mixed_heads, normalized_hidden.dtype(), stream);
   const mx::array gated =
       mx::multiply(merge_attention_heads(mixed_heads, stream),
                    gated_deltanet::output_gate_factors(gate_parameters.output_gate_weight, normalized_hidden, stream),

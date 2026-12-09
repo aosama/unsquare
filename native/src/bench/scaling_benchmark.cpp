@@ -55,7 +55,7 @@ class MixerProbeLoss {
     }
     const mx::array mixed =
         mixer_->mix(parameters, kMeasuredLayerIndex, architecture_, arguments[0], Gpt2ForwardOptions{}, stream_);
-    return mx::sum(mx::multiply(mixed, cotangent_, stream_), stream_);
+    return mx::sum(mx::astype(mx::multiply(mixed, cotangent_, stream_), mx::float32, stream_), stream_);
   }
 
  private:
@@ -89,7 +89,7 @@ std::vector<mx::array> value_and_gradients(const mx::ValueAndGradFn& differentia
 }
 
 ScalingMeasurement time_case(const ScalingCaseConfig& scaling_case, const ScalingBenchmarkConfig& benchmark,
-                             int sequence_length, mx::StreamOrDevice stream) {
+                             int sequence_length, mx::StreamOrDevice stream, mx::Dtype compute_dtype) {
   const MethodSections method_sections =
       scaling_case.settings_template.empty()
           ? MethodSections{}
@@ -100,12 +100,19 @@ ScalingMeasurement time_case(const ScalingCaseConfig& scaling_case, const Scalin
   const NamedParameters parameters = measured_layer_parameters(*mixer, architecture, stream);
   const mx::Shape hidden_shape{benchmark.batch_size, sequence_length, benchmark.d_model};
   std::vector<std::string> parameter_names;
-  std::vector<mx::array> primals{scaled_normal(hidden_shape, 1.0f, 3, stream)};
+  mx::array hidden_input = scaled_normal(hidden_shape, 1.0f, 3, stream);
+  if (compute_dtype != hidden_input.dtype()) {
+    hidden_input = mx::astype(hidden_input, compute_dtype, stream);
+  }
+  std::vector<mx::array> primals{std::move(hidden_input)};
   for (const auto& [parameter_name, parameter] : parameters) {
     parameter_names.push_back(parameter_name);
     primals.push_back(parameter);
   }
   mx::array cotangent = scaled_normal(hidden_shape, 1.0f, 4, stream);
+  if (compute_dtype != cotangent.dtype()) {
+    cotangent = mx::astype(cotangent, compute_dtype, stream);
+  }
   primals.push_back(cotangent);
   mx::eval(primals);
   primals.pop_back();
@@ -153,7 +160,7 @@ std::string settings_for_length(const std::string& settings_template, int sequen
 }
 
 ScalingMeasurement measure_scaling_case(const ScalingCaseConfig& scaling_case, const ScalingBenchmarkConfig& benchmark,
-                                        int sequence_length, mx::StreamOrDevice stream) {
+                                        int sequence_length, mx::StreamOrDevice stream, mx::Dtype compute_dtype) {
   validate_benchmark(benchmark, sequence_length);
   if (scaling_case.max_sequence_length > 0 && sequence_length > scaling_case.max_sequence_length) {
     ScalingMeasurement skipped{scaling_case.label, sequence_length};
@@ -161,7 +168,7 @@ ScalingMeasurement measure_scaling_case(const ScalingCaseConfig& scaling_case, c
     return skipped;
   }
   try {
-    return time_case(scaling_case, benchmark, sequence_length, stream);
+    return time_case(scaling_case, benchmark, sequence_length, stream, compute_dtype);
   } catch (const std::invalid_argument&) {
     throw;  // a configuration mistake, not a measurement outcome
   } catch (const std::exception& failure) {
@@ -173,7 +180,7 @@ ScalingMeasurement measure_scaling_case(const ScalingCaseConfig& scaling_case, c
 }
 
 std::vector<ScalingMeasurement> run_scaling_sweep(const ScalingBenchmarkConfig& benchmark, std::ostream& output,
-                                                  mx::StreamOrDevice stream) {
+                                                  mx::StreamOrDevice stream, mx::Dtype compute_dtype) {
   const int total_measurements = static_cast<int>(benchmark.cases.size() * benchmark.sequence_lengths.size());
   ProgressReporter reporter("scaling", output, true);
   std::vector<ScalingMeasurement> measurements;
@@ -181,7 +188,7 @@ std::vector<ScalingMeasurement> run_scaling_sweep(const ScalingBenchmarkConfig& 
     for (const int sequence_length : benchmark.sequence_lengths) {
       reporter.update(static_cast<double>(measurements.size()) / total_measurements,
                       measurement_detail(scaling_case, sequence_length));
-      measurements.push_back(measure_scaling_case(scaling_case, benchmark, sequence_length, stream));
+      measurements.push_back(measure_scaling_case(scaling_case, benchmark, sequence_length, stream, compute_dtype));
       // Each case starts from an empty cache, so one case's buffers cannot hide the next one's peak.
       mx::clear_cache();
     }
@@ -194,7 +201,8 @@ std::vector<ScalingMeasurement> run_scaling_benchmark(const ExperimentConfig& ex
   apply_compute_config(experiment);
   const mx::Device device = device_of(experiment);
   const ScalingBenchmarkConfig& benchmark = require_scaling(experiment);
-  const std::vector<ScalingMeasurement> measurements = run_scaling_sweep(benchmark, output, device);
+  const std::vector<ScalingMeasurement> measurements =
+      run_scaling_sweep(benchmark, output, device, compute_dtype_of(experiment));
   const std::filesystem::path output_directory(benchmark.output_directory);
   std::filesystem::create_directories(output_directory);
   const std::string device_name = device.type == mx::Device::gpu ? "gpu" : "cpu";

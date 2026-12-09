@@ -59,8 +59,11 @@ std::optional<MixerOutputs> GatedDeltaMixer::mix_with_pre_projection(
       stream);
   const DeltaRuleSequence sequence = delta_rule_sequence(
       attention_heads, token_gates(gate_parameters, normalized_hidden, stream), gate_parameters.readout_scale, stream);
-  const mx::array mixed_heads =
+  const mx::array raw_mixed_heads =
       chunkwise_gated_delta_rule(sequence, settings_.chunk_size, GateValueCheck::Unchecked, stream).outputs;
+  const mx::array mixed_heads = raw_mixed_heads.dtype() == normalized_hidden.dtype()
+                                    ? raw_mixed_heads
+                                    : mx::astype(raw_mixed_heads, normalized_hidden.dtype(), stream);
   const mx::array gated = mx::multiply(merge_attention_heads(mixed_heads, stream),
                                        output_gate_factors(gate_parameters.output_gate_weight, normalized_hidden, stream),
                                        stream);

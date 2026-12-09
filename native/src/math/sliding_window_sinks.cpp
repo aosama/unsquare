@@ -26,7 +26,8 @@ mx::array masked_scores(const mx::array& scores, const mx::array& may_read, mx::
 }
 
 mx::array shifted_exponentials(const mx::array& scores, const mx::array& may_read, mx::StreamOrDevice stream) {
-  const mx::array kept_scores = masked_scores(scores, may_read, stream);
+  const mx::array float_scores = scores.dtype() == mx::float32 ? scores : mx::astype(scores, mx::float32, stream);
+  const mx::array kept_scores = masked_scores(float_scores, may_read, stream);
   const mx::array row_maximum = mx::max(kept_scores, -1, /*keepdims=*/true, stream);
   return mx::exp(mx::subtract(kept_scores, row_maximum, stream), stream);
 }
@@ -151,9 +152,12 @@ WindowedAttentionSums tiled_window_shifted_sums(const mx::array& query_tiles, co
   const int tile_length = query_tiles.shape(3);
   const mx::array band_scores = scaled_dot_scores(query_tiles, key_band, logit_scale, stream);
   const mx::array band_mask = window_band_visibility_mask(tile_count, tile_length, window_size, stream);
+  const mx::array float_value_band =
+      value_band.dtype() == mx::float32 ? value_band : mx::astype(value_band, mx::float32, stream);
   if (visible_sink_count == 0) {
     const mx::array weights = shifted_exponentials(band_scores, band_mask, stream);
-    return WindowedAttentionSums{mx::matmul(weights, value_band, stream), mx::sum(weights, -1, /*keepdims=*/true, stream)};
+    return WindowedAttentionSums{mx::matmul(weights, float_value_band, stream),
+                                 mx::sum(weights, -1, /*keepdims=*/true, stream)};
   }
   const mx::array sink_scores =
       scaled_dot_scores(query_tiles, sink_prefix_rows(keys, visible_sink_count, stream), logit_scale, stream);
@@ -163,9 +167,12 @@ WindowedAttentionSums tiled_window_shifted_sums(const mx::array& query_tiles, co
       stream);
   const mx::array weights = shifted_exponentials(combined_scores, combined_mask, stream);
   const std::vector<mx::array> sink_and_band_weights = mx::split(weights, mx::Shape{visible_sink_count}, -1, stream);
+  const mx::array raw_sink_values = sink_prefix_rows(values, visible_sink_count, stream);
+  const mx::array float_sink_values =
+      raw_sink_values.dtype() == mx::float32 ? raw_sink_values : mx::astype(raw_sink_values, mx::float32, stream);
   const mx::array numerator =
-      mx::add(mx::matmul(sink_and_band_weights[0], sink_prefix_rows(values, visible_sink_count, stream), stream),
-              mx::matmul(sink_and_band_weights[1], value_band, stream), stream);
+      mx::add(mx::matmul(sink_and_band_weights[0], float_sink_values, stream),
+              mx::matmul(sink_and_band_weights[1], float_value_band, stream), stream);
   return WindowedAttentionSums{numerator, mx::sum(weights, -1, /*keepdims=*/true, stream)};
 }
 
@@ -178,19 +185,25 @@ mx::array tiled_window_softmax_attention(const mx::array& query_tiles, const mx:
   const mx::array band_scores = scaled_dot_scores(query_tiles, key_band, logit_scale, stream);
   const mx::array band_mask = window_band_visibility_mask(tile_count, tile_length, window_size, stream);
   if (visible_sink_count == 0) {
+    const mx::array float_band_scores =
+        band_scores.dtype() == mx::float32 ? band_scores : mx::astype(band_scores, mx::float32, stream);
     const mx::array weights = apply_dropout(
-        mx::softmax(masked_scores(band_scores, band_mask, stream), -1, /*precise=*/true, stream),
+        mx::astype(mx::softmax(masked_scores(float_band_scores, band_mask, stream), -1, /*precise=*/true, stream),
+                   value_band.dtype(), stream),
         attention_dropout_probability, is_training, stream);
     return mx::matmul(weights, value_band, stream);
   }
   const mx::array sink_scores =
       scaled_dot_scores(query_tiles, sink_prefix_rows(keys, visible_sink_count, stream), logit_scale, stream);
   const mx::array combined_scores = mx::concatenate({sink_scores, band_scores}, -1, stream);
+  const mx::array float_combined_scores =
+      combined_scores.dtype() == mx::float32 ? combined_scores : mx::astype(combined_scores, mx::float32, stream);
   const mx::array combined_mask = mx::concatenate(
       {window_sink_visibility_mask(tile_count, tile_length, window_size, visible_sink_count, stream), band_mask}, -1,
       stream);
   const mx::array weights = apply_dropout(
-      mx::softmax(masked_scores(combined_scores, combined_mask, stream), -1, /*precise=*/true, stream),
+      mx::astype(mx::softmax(masked_scores(float_combined_scores, combined_mask, stream), -1, /*precise=*/true, stream),
+                 value_band.dtype(), stream),
       attention_dropout_probability, is_training, stream);
   const std::vector<mx::array> sink_and_band_weights = mx::split(weights, mx::Shape{visible_sink_count}, -1, stream);
   const mx::array sink_mixed =

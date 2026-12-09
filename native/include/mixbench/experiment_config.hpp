@@ -21,6 +21,7 @@ namespace mixbench {
 // left empty so an eval config does not have to carry a trainer, and the
 // training app checks the sections it needs.
 enum class ComputeDeviceKind { Cpu, Gpu };
+enum class ComputeDtype { Float32, Bfloat16 };
 
 struct ComputeConfig {
   // CPU unless the file names the GPU. The machine has one GPU and it stays
@@ -29,6 +30,11 @@ struct ComputeConfig {
   // Optional key `matmul_precision: float32 | tf32`. Full float32 unless the
   // file opts in, because TF32 breaks parity with the Python reference.
   MatmulPrecision matmul_precision = MatmulPrecision::Float32;
+  // Optional key `dtype: float32 | bfloat16` (Issue #35). Bulk activations and
+  // projections run in this dtype while weights, optimizer state, and sensitive
+  // numerical accumulators (softmax normalization, cumulative log-decays,
+  // triangular solves, recurrent state accumulation) remain in float32.
+  ComputeDtype dtype = ComputeDtype::Float32;
 };
 
 struct Gpt2SourceConfig {
@@ -179,6 +185,7 @@ ExperimentConfig load_experiment_config(const std::filesystem::path& config_path
                                         const std::vector<ConfigOverride>& overrides);
 
 mlx::core::Device device_of(const ExperimentConfig& experiment);
+mlx::core::Dtype compute_dtype_of(const ExperimentConfig& experiment);
 
 // Makes the compute section take effect for the whole process: the default
 // device and the matmul precision. Apps call it once, before building a model.

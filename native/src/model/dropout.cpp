@@ -46,9 +46,10 @@ mx::array apply_dropout(const mx::array& activations, float drop_probability, bo
     draw_key = current_key;
   }
   const mx::array keep_mask =
-      mx::random::bernoulli(mx::array(keep_probability), activations.shape(), draw_key, stream);
+      mx::astype(mx::random::bernoulli(mx::array(keep_probability), activations.shape(), draw_key, stream),
+                 activations.dtype(), stream);
   const mx::array kept = mx::multiply(keep_mask, activations, stream);
-  return mx::multiply(kept, mx::array(1.0f / keep_probability), stream);
+  return mx::multiply(kept, mx::array(1.0f / keep_probability, activations.dtype()), stream);
 }
 
 }  // namespace mixbench

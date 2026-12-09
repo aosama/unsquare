@@ -10,13 +10,14 @@ namespace mixbench {
 namespace {
 
 mx::array gelu_tanh_ops(const mx::array& activations, mx::StreamOrDevice stream) {
+  const mx::Dtype dtype = activations.dtype();
   const float sqrt_two_over_pi = std::sqrt(2.0f / static_cast<float>(M_PI));
   const mx::array cubed = mx::multiply(activations, mx::square(activations, stream), stream);
   const mx::array inner = mx::multiply(
-      mx::array(sqrt_two_over_pi),
-      mx::add(activations, mx::multiply(mx::array(0.044715f), cubed, stream), stream), stream);
-  const mx::array half_activations = mx::multiply(mx::array(0.5f), activations, stream);
-  return mx::multiply(half_activations, mx::add(mx::array(1.0f), mx::tanh(inner, stream), stream), stream);
+      mx::array(sqrt_two_over_pi, dtype),
+      mx::add(activations, mx::multiply(mx::array(0.044715f, dtype), cubed, stream), stream), stream);
+  const mx::array half_activations = mx::multiply(mx::array(0.5f, dtype), activations, stream);
+  return mx::multiply(half_activations, mx::add(mx::array(1.0f, dtype), mx::tanh(inner, stream), stream), stream);
 }
 
 std::vector<mx::array> gelu_tanh_gpu_body(const std::vector<mx::array>& inputs) {

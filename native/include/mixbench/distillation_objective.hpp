@@ -24,7 +24,8 @@ struct TeacherSignals {
 
 // The teacher always runs in eval mode, without dropout.
 TeacherSignals compute_teacher_signals(const DistillationModel& teacher, const DistillationStageConfig& stage,
-                                       const mlx::core::array& token_ids, mlx::core::StreamOrDevice stream = {});
+                                       const mlx::core::array& token_ids, mlx::core::StreamOrDevice stream = {},
+                                       mlx::core::Dtype compute_dtype = mlx::core::float32);
 
 struct StudentLossInputs {
   const DistillationStageConfig* stage = nullptr;
@@ -35,6 +36,7 @@ struct StudentLossInputs {
   TeacherSignals teacher;
   mlx::core::StreamOrDevice stream;
   bool gradient_checkpointing = false;
+  mlx::core::Dtype compute_dtype = mlx::core::float32;
 };
 
 // The function value_and_grad differentiates: trainable tensors in, and out

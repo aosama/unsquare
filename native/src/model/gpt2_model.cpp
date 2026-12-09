@@ -20,7 +20,10 @@ constexpr float kLayerNormEpsilon = 1e-5f;
 
 mx::array layer_norm(const mx::array& hidden_states, const mx::array& weight, const mx::array& bias,
                      mx::StreamOrDevice stream) {
-  return mx::fast::layer_norm(hidden_states, weight, bias, kLayerNormEpsilon, stream);
+  const mx::Dtype target_dtype = hidden_states.dtype();
+  const mx::array cast_weight = weight.dtype() == target_dtype ? weight : mx::astype(weight, target_dtype, stream);
+  const mx::array cast_bias = bias.dtype() == target_dtype ? bias : mx::astype(bias, target_dtype, stream);
+  return mx::fast::layer_norm(hidden_states, cast_weight, cast_bias, kLayerNormEpsilon, stream);
 }
 
 void validate_token_ids(const mx::array& token_ids, const Gpt2Architecture& architecture) {
@@ -47,7 +50,10 @@ mx::array embed_tokens(const Gpt2Architecture& architecture, const NamedParamete
   const mx::array position_ids = mx::reshape(mx::arange(sequence_length, stream), {1, sequence_length}, stream);
   const mx::array token_vectors = mx::take(token_embedding, token_ids, 0, stream);
   const mx::array position_vectors = mx::take(position_embedding, position_ids, 0, stream);
-  const mx::array hidden_states = mx::add(token_vectors, position_vectors, stream);
+  mx::array hidden_states = mx::add(token_vectors, position_vectors, stream);
+  if (hidden_states.dtype() != options.compute_dtype) {
+    hidden_states = mx::astype(hidden_states, options.compute_dtype, stream);
+  }
   return apply_dropout(hidden_states, options.embedding_dropout_probability, options.is_training, stream);
 }
 
@@ -161,8 +167,11 @@ mx::array project_lm_head(const Gpt2Architecture& architecture, const NamedParam
                           const mx::array& normalized_hidden, mx::StreamOrDevice stream) {
   const mx::array token_embedding =
       require_parameter(parameters, "token_embedding.weight", {architecture.vocabulary_size, architecture.d_model});
+  const mx::Dtype target_dtype = normalized_hidden.dtype();
+  const mx::array cast_embedding =
+      token_embedding.dtype() == target_dtype ? token_embedding : mx::astype(token_embedding, target_dtype, stream);
   // The language-model head is tied to the token embedding and has no bias.
-  return mx::matmul(normalized_hidden, mx::transpose(token_embedding, stream), stream);
+  return mx::matmul(normalized_hidden, mx::transpose(cast_embedding, stream), stream);
 }
 
 mx::array forward_logits(const Gpt2ModelSpec& spec, const NamedParameters& parameters, const mx::array& token_ids,
@@ -211,7 +220,7 @@ mx::array language_model_mean_nll(const Gpt2ModelSpec& spec, const NamedParamete
       mx::slice(hidden_states, {0, 0, 0}, {batch_size, sequence_length - 1, spec.architecture.d_model}, stream);
   const mx::array next_logits = project_lm_head(spec.architecture, parameters, next_hidden, stream);
   const mx::array next_tokens = mx::slice(token_ids, {0, 1}, {batch_size, sequence_length}, stream);
-  return mx::mean(mx::fast::cross_entropy(next_logits, next_tokens, stream), stream);
+  return mx::mean(mx::astype(mx::fast::cross_entropy(next_logits, next_tokens, stream), mx::float32, stream), stream);
 }
 
 Gpt2DecodeSession::Gpt2DecodeSession(Gpt2ModelSpec spec, NamedParameters parameters,

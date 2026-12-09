@@ -35,6 +35,7 @@ struct LeakageProbeSettings {
   std::vector<int> prefix_lengths{300, 600, 777};
   unsigned shuffle_seed = 7;
   unsigned tail_seed = 11;
+  mlx::core::Dtype compute_dtype = mlx::core::float32;
 };
 
 // Verdict thresholds. Test D stays at the Python probe's 1e-4: on stock GPT-2

@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include <mlx/mlx.h>
+
 namespace mixbench {
 
 // GPT-2 small's shape, read from the weight tensors plus the head count (the
@@ -22,6 +24,7 @@ struct Gpt2ForwardOptions {
   float residual_dropout_probability = 0.0f;
   float attention_dropout_probability = 0.0f;
   bool gradient_checkpointing = false;
+  mlx::core::Dtype compute_dtype = mlx::core::float32;
 };
 
 // "blocks.{layer}.{leaf}", the name used in checkpoints and in the trainer.

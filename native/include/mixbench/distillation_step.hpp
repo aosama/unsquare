@@ -28,6 +28,7 @@ struct DistillationStepRequest {
   std::string detail_prefix;
   bool gradient_checkpointing = false;
   bool cpu_optimizer_offload = false;
+  mlx::core::Dtype compute_dtype = mlx::core::float32;
 };
 
 struct DistillationStepOutcome {

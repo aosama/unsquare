@@ -22,7 +22,8 @@ struct PerplexityMeasurement {
 // included. Prints percent, elapsed and ETA at least every five seconds.
 PerplexityMeasurement measure_perplexity(const Gpt2ModelSpec& spec, const NamedParameters& parameters,
                                          const mlx::core::array& token_blocks, int micro_batch, std::ostream& output,
-                                         mlx::core::StreamOrDevice stream = {});
+                                         mlx::core::StreamOrDevice stream = {},
+                                         mlx::core::Dtype compute_dtype = mlx::core::float32);
 
 // Applies the compute section (device and matmul precision), loads the config's
 // weights (a checkpoint, or Hugging Face weights transplanted to the configured

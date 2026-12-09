@@ -34,6 +34,7 @@ using SteadyClock = std::chrono::steady_clock;
 struct DistillationRun {
   const DistillationConfig& config;
   mx::Device device;
+  mx::Dtype compute_dtype;
   TokenBlocks blocks;
   mx::array validation_blocks;
   DistillationPlan plan;
@@ -108,6 +109,7 @@ DistillationRun prepare_run(const ExperimentConfig& experiment, std::ostream& ou
   }
   DistillationRun run{config,
                       device,
+                      compute_dtype_of(experiment),
                       std::move(blocks),
                       std::move(validation_blocks),
                       std::move(plan),
@@ -244,6 +246,7 @@ DistillationStepRequest step_request(const DistillationRun& run, const StepPlace
                           "/" + std::to_string(place.planned.step_count);
   request.gradient_checkpointing = run.config.gradient_checkpointing;
   request.cpu_optimizer_offload = run.config.cpu_optimizer_offload;
+  request.compute_dtype = run.compute_dtype;
   return request;
 }
 

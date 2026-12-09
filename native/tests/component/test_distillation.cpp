@@ -61,11 +61,12 @@ struct TinyDistillationRecipe {
   std::string methods_yaml;  // the `methods` section, empty for none
   std::string distillation_extra_yaml;
   std::string device = "cpu";
+  std::string compute_dtype = "float32";
 };
 
 std::string tiny_distillation_yaml(const std::filesystem::path& run_directory, const TinyDistillationRecipe& recipe) {
   std::ostringstream yaml_text;
-  yaml_text << "compute:\n  device: " << recipe.device << "\n"
+  yaml_text << "compute:\n  device: " << recipe.device << "\n  dtype: " << recipe.compute_dtype << "\n"
             << "gpt2:\n  head_count: 2\n  weights_path: " << (run_directory / "weights.safetensors").string() << "\n"
             << "data:\n  tokens_path: " << (run_directory / "tokens.safetensors").string() << "\n"
             << recipe.methods_yaml << "distillation:\n  student:\n    mixer: " << recipe.student_mixer << "\n"
@@ -547,4 +548,34 @@ TEST(Distillation, should_match_weights_with_gradient_checkpointing_and_cpu_opti
   distill_tiny(run_directory.path(), dropout_split, part2_out);
   expect_same_student(run_directory.path() / "checkpoints" / "low_vram_drop_full.stage-C.safetensors",
                       run_directory.path() / "checkpoints" / "low_vram_drop_split.stage-C.safetensors");
+}
+
+TEST(Distillation, should_run_bfloat16_distillation_and_keep_float32_checkpoints) {
+  const support::ScopedTempDirectory run_directory("mixbench_distill_bf16");
+  write_tiny_inputs(run_directory.path());
+  TinyDistillationRecipe recipe;
+  recipe.device = mx::gpu::is_available() ? "gpu" : "cpu";
+  recipe.compute_dtype = "bfloat16";
+  recipe.run_name = "bf16_hedgehog";
+  recipe.student_mixer = "hedgehog";
+  recipe.methods_yaml =
+      "methods:\n  hedgehog:\n    window_size: 4\n    sink_tokens: 2\n"
+      "    feature_map_init: kaiming\n    window_gate_initial_value: 0.1\n";
+  recipe.save_every_steps = 2;
+  recipe.stages_yaml = layer_matching_stage("A", "before_output_projection", 2, 1e-2) +
+                       whole_model_stage("B", "logit_kl", 2, true) +
+                       whole_model_stage("C", "cross_entropy", 2, true);
+  std::ostringstream output;
+  const mixbench::DistillationReport report = distill_tiny(run_directory.path(), recipe, output);
+  EXPECT_EQ(report.stop_reason, "completed");
+  EXPECT_EQ(report.completed_steps, 6);
+  for (const mixbench::DistillationStageReport& stage : report.stages) {
+    EXPECT_TRUE(std::isfinite(stage.last_loss)) << stage.name;
+  }
+  const mixbench::TrainingCheckpoint checkpoint =
+      mixbench::load_training_checkpoint(run_directory.path() / "checkpoints" / "bf16_hedgehog.stage-C.safetensors");
+  ASSERT_FALSE(checkpoint.parameters.empty());
+  for (const auto& [name, tensor] : checkpoint.parameters) {
+    EXPECT_EQ(tensor.dtype(), mx::float32) << name;
+  }
 }

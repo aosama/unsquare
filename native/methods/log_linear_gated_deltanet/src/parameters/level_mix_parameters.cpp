@@ -56,7 +56,9 @@ mx::array level_weights(const LevelMixParameters& level_mix, const mx::array& no
     throw std::invalid_argument("the level mix expects (B, N, d_model) input, a (d_model, heads * levels) weight "
                                 "and a (heads * levels) bias");
   }
-  const mx::array drive = mx::add(mx::matmul(normalized_hidden, level_mix.level_mix_weight, stream),
+  const mx::array float_hidden =
+      normalized_hidden.dtype() == mx::float32 ? normalized_hidden : mx::astype(normalized_hidden, mx::float32, stream);
+  const mx::array drive = mx::add(mx::matmul(float_hidden, level_mix.level_mix_weight, stream),
                                   level_mix.level_mix_bias, stream);
   // softplus(z) = logaddexp(z, 0): no overflow for large z, no log(0) for very negative z, and
   // lambda stays >= 0, so no level can enter the output with a flipped sign.
