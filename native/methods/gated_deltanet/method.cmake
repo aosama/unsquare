@@ -12,6 +12,7 @@ list(APPEND MIXBENCH_METHOD_SOURCES
   ${CMAKE_CURRENT_LIST_DIR}/src/state/single_state_carrier.cpp
   ${CMAKE_CURRENT_LIST_DIR}/src/kernel/chunkwise_gated_delta_rule.cpp
   ${CMAKE_CURRENT_LIST_DIR}/src/decode/gated_delta_decode_state.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/src/decode/draft_tree_verification.cpp
   ${CMAKE_CURRENT_LIST_DIR}/src/mixer/gated_delta_mixer.cpp)
 list(APPEND MIXBENCH_METHOD_INCLUDE_DIRECTORIES ${CMAKE_CURRENT_LIST_DIR}/include)
 
@@ -29,6 +30,7 @@ list(APPEND MIXBENCH_UNIT_TEST_SOURCES
   ${CMAKE_CURRENT_LIST_DIR}/tests/unit/test_unit_lower_inverse.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tests/unit/test_chunkwise_gated_delta_rule.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tests/unit/test_gated_delta_decode_state.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/tests/unit/test_draft_tree_verification.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tests/unit/test_gated_delta_mixer.cpp
   ${CMAKE_CURRENT_LIST_DIR}/tests/unit/test_gated_delta_recipes.cpp)
 list(APPEND MIXBENCH_COMPONENT_TEST_SOURCES
