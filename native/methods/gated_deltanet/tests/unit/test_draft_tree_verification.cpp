@@ -83,11 +83,15 @@ TEST(DraftTreeDfsScheduleTest, should_allocate_zero_save_slots_for_linear_chains
     EXPECT_EQ(save_slot, -1);
   }
 
-  // 16-node branching speculative tree: root 0 branches to 1 and 2; 1 branches to 3, 4; etc.
+  const gated_deltanet::DraftTreeDfsSchedule single_fork_schedule =
+      gated_deltanet::build_draft_tree_dfs_schedule({-1, 0, 0});
+  EXPECT_EQ(single_fork_schedule.saved_slot_capacity, 1);
+
+  // 16-node branching speculative tree: largest-subtree-last slot release caps peak slots at 2.
   const gated_deltanet::DraftTreeDfsSchedule branching_schedule =
       gated_deltanet::build_draft_tree_dfs_schedule({-1, 0, 0, 1, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10});
   ASSERT_EQ(branching_schedule.dfs_rows.size(), 16u);
-  EXPECT_EQ(branching_schedule.saved_slot_capacity, 4);
+  EXPECT_EQ(branching_schedule.saved_slot_capacity, 2);
 }
 
 TEST_P(DraftTreeVerification, should_match_two_pass_replay_bit_for_bit_across_multi_round_qwen4_geometry) {

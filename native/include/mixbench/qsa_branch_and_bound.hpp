@@ -30,7 +30,7 @@ struct QsaSuperBlockIndex {
   mlx::core::array centroids;        // [G, D], float32 (for Jensen lower bound & ball center)
   mlx::core::array box_min;          // [G, D], float32 (populated when AxisAlignedBox)
   mlx::core::array box_max;          // [G, D], float32 (populated when AxisAlignedBox)
-  mlx::core::array subspace_radii;   // [G, 8], float32 (populated when SubspaceL2Ball)
+  mlx::core::array subspace_radii;   // [G], float32 single Euclidean L2 ball radius (SubspaceL2Ball)
 };
 
 struct QsaSelectionResult {

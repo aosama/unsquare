@@ -1,15 +1,15 @@
 # Unsquare
 
-**Unsquare** is a native C++20/[MLX](https://github.com/ml-explore/mlx) toolkit (Apple Silicon Metal + Linux CUDA) for eliminating the $O(N^2)$ attention and KV-cache bottleneck on consumer hardware — converting dense pretrained Transformers into fast long-context models, compressing inference context with zero retraining, shipping native kernels, and auditing every claim under strict causality and recall tests.
+**Unsquare** is a native C++20/[MLX](https://github.com/ml-explore/mlx) toolkit (Apple Silicon Metal + Linux CUDA) for **zero-weight-change mathematical and GPU-kernel acceleration** of hybrid `Gated DeltaNet` + Sparse-Attention models (such as 3:1 `Gated DeltaNet` + ReLU-sum sparse-attention backbones paired with fixed-window speculative drafters), with strict bit-exactness, causality, and recall verification.
 
-The **Unsquare 2.0 Roadmap** is in [Issue #42](https://github.com/aosama/unsquare/issues/42) (superseding [Issue #15](https://github.com/aosama/unsquare/issues/15)) and centers on four unified pillars:
+The **Unsquare 3.0 Roadmap** is in [Issue #48](https://github.com/aosama/unsquare/issues/48) (superseding [Issue #42](https://github.com/aosama/unsquare/issues/42) and [Issue #15](https://github.com/aosama/unsquare/issues/15)) and centers on four zero-weight-change acceleration tracks:
 
-1. **Consumer-Hardware Hybrid Converter:** Convert existing dense fine-tuned checkpoints (starting with GPT-2 validation, then Llama/Qwen/Gemma backbones via #37) into fast **3:1 `Gated DeltaNet + Softmax/Sparse` hybrids** (or intra-layer linear + window variants) on Apple Silicon or a single low-VRAM GPU — using gradient checkpointing, CPU optimizer offload (#39), selective `bfloat16` (#35), and on-policy distillation (`OPAL`-style).
-2. **Zero-Retrain Inference-Time Context Booster (`LoLA` & `PISA`):** Drop-in long-context compression for 4–16 GB laptops and Macs — combining `LoLA` (window + linear state + bounded Sparse Global Cache selected by Self-Recall Error, strictly $O(N)$ compute & $O(1)$ cache memory) and `PISA` ($O(N \log N)$ hierarchical pyramid block-sparse attention).
-3. **Fast Native MLX Kernels:** Custom Metal (`simdgroup_float8x8` Flash Sliding-Window + Sinks, `SingleStateCarrier`, `unit_lower_inverse`) and CUDA MLX kernels for `Gated DeltaNet`, `QSA`, `PISA`, and `LoLA`, verified by decode latency/memory scaling benchmarks (#36).
-4. **Honest Attention Microscope (`mixbench`):** Reproducible verification of any sequence mixer under identical non-cherry-picked tests: strict `float32` causality leakage (`Test D/E`), `L=16..511` induction copying, MQAR recall (`D=16/32/64`), per-position NLL/KL, and exact incremental decode parity.
+1. **Prologue-Fused Lazy Rank-$a$ WY Delta Commit ([#44](https://github.com/aosama/unsquare/issues/44)):** Emits compact per-row scalar residuals $\boldsymbol{\delta}_{r,h}$ during speculative draft-tree DFS verification and folds the accepted chain's rank-$a$ update directly into the next round's register load prologue — eliminating second-pass `60 MiB` recurrent-state reads and warp reductions at 0-ULP bit-identity (`1.18×` on 8-row chains, `1.17×` on 16-row branching trees).
+2. **Stack-Free Blocked Matrix-Unit Triangular Inversion ([#45](https://github.com/aosama/unsquare/issues/45), [arXiv:2605.21325](https://arxiv.org/abs/2605.21325)):** Replaces 63-barrier row-sweep WY triangular inversion (`(I + L)^{-1}`) with 4-way parallel `8×8` scalar-register solves (`0` stack `alloca`s) and `simdgroup_float8x8` block-causal merges (`8 → 16 → 32 → 64`), achieving `1.58×–1.62×` speedup with intra-tile row-causal 0-ULP bit-identity.
+3. **Exact Convex Branch-and-Bound QSA Super-Block Pyramid ([#46](https://github.com/aosama/unsquare/issues/46), inspired by PISA [arXiv:2609.31093](https://arxiv.org/abs/2609.31093)):** Exploits convexity of the 4-head ReLU-sum sparse-attention scorer (`QSA`) via Jensen centroid lower bounds and single-$L_2$-ball Cauchy-Schwarz upper bounds (`0.1%` metadata overhead), pruning `88%–93.4%` of candidate super-blocks and delivering **`1.16×` at 128K, `1.92×` at 256K, `2.86×` at 512K, and `5.02×` at 1M tokens** with `0` index mismatches against flat scoring.
+4. **In-Place Circular Ring-Buffer `8:1` GQA Flash Kernel ([#47](https://github.com/aosama/unsquare/issues/47)):** Replaces per-round KV slice/concat shifts and dense boolean attention masks on fixed-window (`w=2048`) `head_dim=256` speculative drafters with an `O(1)` wrap-around ring buffer and a zero-SRAM, zero-barrier `8:1` GQA split-KV Flash Metal kernel (`1.55×` speedup).
 
-### Evolution: From SPECTRE (1.0) to Unsquare 2.0
+### Evolution: From SPECTRE (1.0) & Hybrid Conversion (2.0) to Zero-Weight-Change Kernels (3.0)
 
 The project began as an independent reproduction of **SPECTRE**, "An FFT-Based Efficient Drop-In Replacement to Self-Attention for Long Contexts" ([arXiv:2502.18394](https://arxiv.org/abs/2502.18394)), transplanted into GPT-2 small. Two findings came out of that:
 - **The paper's mixing reads the future** (#2).
@@ -57,7 +57,23 @@ WikiText-2 / WikiText-103 token files are produced by the C++ app `mixbench_toke
 
 ## Headline results
 
-### Matched 10M-token WikiText-103 conversion (strict `float32` eval, probes & GPU leakage)
+### Unsquare 3.0 Zero-Weight-Change Metal GPU Kernel Benchmarks (interleaved same-sitting A–B–A)
+
+Reproducible via `ctest --test-dir native/build/release -R Qwen4ZeroWeightKernelsMeasurement -V`:
+
+| Track | Baseline A–B–A (ms) | Optimized (ms) | Speedup | Exactness & Notes |
+| --- | ---: | ---: | ---: | --- |
+| Track 1 ([#44](https://github.com/aosama/unsquare/issues/44)): 30-layer GDN 8-row chain verify + commit | `1.223` | `1.033` | **`1.18×`** | 0-ULP bit-identical (`180 → 120 MiB`/round) |
+| Track 1 ([#44](https://github.com/aosama/unsquare/issues/44)): 30-layer GDN 16-row tree verify + commit | `1.830` | `1.564` | **`1.17×`** | 0-ULP bit-identical (`180 → 120 MiB`/round) |
+| Track 2 ([#45](https://github.com/aosama/unsquare/issues/45)): WY triangular inverse (`4096 × 32×32`) | `0.528` | `0.326` | **`1.62×`** | `0` stack `alloca`s + `simdgroup_float8x8` |
+| Track 2 ([#45](https://github.com/aosama/unsquare/issues/45)): WY triangular inverse (`2048 × 64×64`) | `1.479` | `0.936` | **`1.58×`** | `0` stack `alloca`s + `simdgroup_float8x8` |
+| Track 3 ([#46](https://github.com/aosama/unsquare/issues/46)): 11-layer QSA `Q=8` indexer (`128K` tokens) | `2.427` | `2.085` | **`1.16×`** | `88.1%` super-blocks pruned, `0` mismatches |
+| Track 3 ([#46](https://github.com/aosama/unsquare/issues/46)): 11-layer QSA `Q=8` indexer (`256K` tokens) | `4.423` | `2.303` | **`1.92×`** | `91.9%` super-blocks pruned, `0` mismatches |
+| Track 3 ([#46](https://github.com/aosama/unsquare/issues/46)): 11-layer QSA `Q=8` indexer (`512K` tokens) | `8.138` | `2.849` | **`2.86×`** | `92.6%` super-blocks pruned, `0` mismatches |
+| Track 3 ([#46](https://github.com/aosama/unsquare/issues/46)): 11-layer QSA `Q=8` indexer (`1M` tokens) | `17.371` | `3.463` | **`5.02×`** | `93.4%` super-blocks pruned, `0` mismatches |
+| Track 4 ([#47](https://github.com/aosama/unsquare/issues/47)): 5-layer `8:1` GQA drafter round (`w=2048`) | `2.238` | `1.446` | **`1.55×`** | In-place ring buffer + zero-SRAM GQA Flash |
+
+### Historical Unsquare 1.0/2.0: Matched 10M-token WikiText-103 conversion (strict `float32` eval, probes & GPU leakage)
 
 | Model | WikiText-2 test PPL | Ratio vs control | Induction `L=16 / 64` | Induction `L=256` | MQAR `D=16` | GPU Leakage Test D |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -97,7 +113,7 @@ Causality is measured directly by `mixbench_leakage` (a port of the Python probe
 - [`docs/audit-vs-official.md`](docs/audit-vs-official.md) — our transcription vs the author's code, differences recorded
 - [`docs/deviations.md`](docs/deviations.md) — every place reality differed from plan (and from our own experiments), and why
 - [`docs/handoff-issue-33.md`](docs/handoff-issue-33.md) — cross-machine Linux/CUDA setup and historical Issue #33 handoff notes
-- [`AGENTS.md`](AGENTS.md) — the project's north star and agent guardrails (Unsquare 2.0, Issue #42)
+- [`AGENTS.md`](AGENTS.md) — the project's north star and agent guardrails (Unsquare 3.0, Issue #48)
 
 ## Development hooks
 

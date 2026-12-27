@@ -101,7 +101,7 @@ inline float score_one_128d_key(const device InT* key_ptr, uint lane, float inv_
 const mx::fast::CustomKernelFunction& qsa_flat_score_metal_kernel() {
   static const mx::fast::CustomKernelFunction kernel = mx::fast::metal_kernel(
       "mixbench_qsa_flat_scores",
-      {"queries", "block_keys", "complete_counts", "inv_sqrt_d_arr"},
+      {"queries", "block_keys", "complete_counts"},
       {"scores"},
       R"METAL(
         const uint lane = thread_position_in_threadgroup.x;
@@ -112,7 +112,7 @@ const mx::fast::CustomKernelFunction& qsa_flat_score_metal_kernel() {
         if (first_block >= block_count) return;
 
         const int comp = complete_counts[q_idx];
-        const float inv_sqrt_d = inv_sqrt_d_arr[0];
+        constexpr float inv_sqrt_d = 0.08838834764831845f; // 1 / sqrt(128)
         const device InT* q_base = queries + ulong(q_idx) * 4ul * 128ul;
         const float4 q0 = float4(*(const device vec<InT, 4>*)(q_base + 0u * 128u + lane * 4u));
         const float4 q1 = float4(*(const device vec<InT, 4>*)(q_base + 1u * 128u + lane * 4u));
@@ -139,7 +139,7 @@ const mx::fast::CustomKernelFunction& qsa_flat_score_metal_kernel() {
 const mx::fast::CustomKernelFunction& qsa_aabb_bounds_metal_kernel() {
   static const mx::fast::CustomKernelFunction kernel = mx::fast::metal_kernel(
       "mixbench_qsa_aabb_bounds",
-      {"queries", "centroids", "box_min", "box_max", "complete_counts", "inv_sqrt_d_arr"},
+      {"queries", "centroids", "box_min", "box_max", "complete_counts"},
       {"lower_bounds", "upper_bounds"},
       R"METAL(
         const uint lane = thread_position_in_threadgroup.x;
@@ -150,7 +150,7 @@ const mx::fast::CustomKernelFunction& qsa_aabb_bounds_metal_kernel() {
         if (first_sb >= sb_count) return;
 
         const int comp = complete_counts[q_idx];
-        const float inv_sqrt_d = inv_sqrt_d_arr[0];
+        constexpr float inv_sqrt_d = 0.08838834764831845f;
         const device InT* q_base = queries + ulong(q_idx) * 4ul * 128ul;
         const float4 q0 = float4(*(const device vec<InT, 4>*)(q_base + 0u * 128u + lane * 4u));
         const float4 q1 = float4(*(const device vec<InT, 4>*)(q_base + 1u * 128u + lane * 4u));
@@ -207,7 +207,7 @@ const mx::fast::CustomKernelFunction& qsa_aabb_bounds_metal_kernel() {
 const mx::fast::CustomKernelFunction& qsa_ball_bounds_metal_kernel() {
   static const mx::fast::CustomKernelFunction kernel = mx::fast::metal_kernel(
       "mixbench_qsa_ball_bounds",
-      {"queries", "centroids", "subspace_radii", "complete_counts", "inv_sqrt_d_arr"},
+      {"queries", "centroids", "subspace_radii", "complete_counts"},
       {"lower_bounds", "upper_bounds"},
       R"METAL(
         const uint lane = thread_position_in_threadgroup.x;
@@ -218,7 +218,7 @@ const mx::fast::CustomKernelFunction& qsa_ball_bounds_metal_kernel() {
         if (first_sb >= sb_count) return;
 
         const int comp = complete_counts[q_idx];
-        const float inv_sqrt_d = inv_sqrt_d_arr[0];
+        constexpr float inv_sqrt_d = 0.08838834764831845f;
         const device InT* q_base = queries + ulong(q_idx) * 4ul * 128ul;
         const float4 q0 = float4(*(const device vec<InT, 4>*)(q_base + 0u * 128u + lane * 4u));
         const float4 q1 = float4(*(const device vec<InT, 4>*)(q_base + 1u * 128u + lane * 4u));
@@ -226,11 +226,13 @@ const mx::fast::CustomKernelFunction& qsa_ball_bounds_metal_kernel() {
         const float4 q3 = float4(*(const device vec<InT, 4>*)(q_base + 3u * 128u + lane * 4u));
 
         // Full 128-dim L2 norm per head, divided by 32 so adding (q_norm / 32) * radius on every
-        // lane inside reduce_four_head_relu_sum adds exact ||q_h||_2 * rho_g before ReLU!
-        const float q0_norm_lane = metal::sqrt(metal::simd_sum(metal::dot(q0, q0))) * (1.0f / 32.0f);
-        const float q1_norm_lane = metal::sqrt(metal::simd_sum(metal::dot(q1, q1))) * (1.0f / 32.0f);
-        const float q2_norm_lane = metal::sqrt(metal::simd_sum(metal::dot(q2, q2))) * (1.0f / 32.0f);
-        const float q3_norm_lane = metal::sqrt(metal::simd_sum(metal::dot(q3, q3))) * (1.0f / 32.0f);
+        // lane inside reduce_four_head_relu_sum adds exact ||q_h||_2 * rho_g before ReLU.
+        // Use IEEE-compliant precise::sqrt (outside the super-block loop) so Metal fast-math SFU
+        // approximation error (~2^-12) never under-bounds Cauchy-Schwarz upper bounds.
+        const float q0_norm_lane = metal::precise::sqrt(metal::simd_sum(metal::dot(q0, q0))) * (1.0f / 32.0f);
+        const float q1_norm_lane = metal::precise::sqrt(metal::simd_sum(metal::dot(q1, q1))) * (1.0f / 32.0f);
+        const float q2_norm_lane = metal::precise::sqrt(metal::simd_sum(metal::dot(q2, q2))) * (1.0f / 32.0f);
+        const float q3_norm_lane = metal::precise::sqrt(metal::simd_sum(metal::dot(q3, q3))) * (1.0f / 32.0f);
 
         const uint sb_end = metal::min(first_sb + 8u, sb_count);
         for (uint g = first_sb; g < sb_end; ++g) {
@@ -274,7 +276,7 @@ const mx::fast::CustomKernelFunction& qsa_ball_bounds_metal_kernel() {
 const mx::fast::CustomKernelFunction& qsa_prune_superblocks_metal_kernel() {
   static const mx::fast::CustomKernelFunction kernel = mx::fast::metal_kernel(
       "mixbench_qsa_prune_superblocks",
-      {"queries", "block_keys", "lower_bounds", "upper_bounds", "complete_counts", "meta_ints", "inv_sqrt_d_arr"},
+      {"queries", "block_keys", "lower_bounds", "upper_bounds", "complete_counts"},
       {"surviving_sbs", "surviving_counts"},
       R"METAL(
         const uint tid = thread_position_in_threadgroup.x;
@@ -282,10 +284,10 @@ const mx::fast::CustomKernelFunction& qsa_prune_superblocks_metal_kernel() {
         const uint sg = tid >> 5u;
         const uint q_idx = threadgroup_position_in_grid.y;
         const uint sb_count = uint(lower_bounds_shape[1]);
-        const uint kept_k = uint(meta_ints[0]);
+        const uint kept_k = uint(KEPT_K);
         const uint seed_sb_target = metal::min(sb_count, (kept_k + 31u) / 32u + 8u);
         const int comp = complete_counts[q_idx];
-        const float inv_sqrt_d = inv_sqrt_d_arr[0];
+        constexpr float inv_sqrt_d = 0.08838834764831845f;
 
         threadgroup metal::atomic_uint hist[2048];
         threadgroup uint sg_totals[8];
@@ -457,7 +459,7 @@ const mx::fast::CustomKernelFunction& qsa_prune_superblocks_metal_kernel() {
 const mx::fast::CustomKernelFunction& qsa_score_surviving_metal_kernel() {
   static const mx::fast::CustomKernelFunction kernel = mx::fast::metal_kernel(
       "mixbench_qsa_score_surviving",
-      {"queries", "block_keys", "surviving_sbs", "surviving_counts", "complete_counts", "inv_sqrt_d_arr"},
+      {"queries", "block_keys", "surviving_sbs", "surviving_counts", "complete_counts"},
       {"candidate_scores", "candidate_indices"},
       R"METAL(
         const uint lane = thread_position_in_threadgroup.x;
@@ -469,7 +471,7 @@ const mx::fast::CustomKernelFunction& qsa_score_surviving_metal_kernel() {
 
         const uint g = uint(surviving_sbs[ulong(q_idx) * ulong(max_sb_count) + surv_idx]);
         const int comp = complete_counts[q_idx];
-        const float inv_sqrt_d = inv_sqrt_d_arr[0];
+        constexpr float inv_sqrt_d = 0.08838834764831845f;
         const device InT* q_base = queries + ulong(q_idx) * 4ul * 128ul;
         const float4 q0 = float4(*(const device vec<InT, 4>*)(q_base + 0u * 128u + lane * 4u));
         const float4 q1 = float4(*(const device vec<InT, 4>*)(q_base + 1u * 128u + lane * 4u));
@@ -501,7 +503,7 @@ const mx::fast::CustomKernelFunction& qsa_score_surviving_metal_kernel() {
 const mx::fast::CustomKernelFunction& qsa_exact_radix_topk_metal_kernel() {
   static const mx::fast::CustomKernelFunction kernel = mx::fast::metal_kernel(
       "mixbench_qsa_exact_radix_topk",
-      {"scores", "candidate_indices", "active_counts", "meta_ints"},
+      {"scores", "candidate_indices", "active_counts"},
       {"kept_blocks"},
       R"METAL(
         const uint tid = thread_position_in_threadgroup.x;
@@ -510,11 +512,12 @@ const mx::fast::CustomKernelFunction& qsa_exact_radix_topk_metal_kernel() {
         const uint q_idx = threadgroup_position_in_grid.y;
         const uint row_stride = uint(scores_shape[1]);
         const uint active_count = uint(active_counts[q_idx]);
-        const uint kept_k = uint(meta_ints[0]);
-        const bool use_indirect_indices = (meta_ints[1] != 0);
+        const uint kept_k = uint(KEPT_K);
+        const bool use_indirect_indices = (INDIRECT_MODE != 0);
 
         threadgroup metal::atomic_uint hist[2048];
         threadgroup uint sg_totals[8];
+        threadgroup uint sg_sel_totals[8];
         threadgroup uint shared_pivot;
         threadgroup uint shared_greater;
         threadgroup uint shared_tie_cutoff_pos;
@@ -579,8 +582,12 @@ const mx::fast::CustomKernelFunction& qsa_exact_radix_topk_metal_kernel() {
 
         // Stream in ascending candidate position order (which equals ascending block index order!)
         // so emitted kept_blocks are automatically sorted ascending with deterministic tie-breaking.
+        // Separate sg_totals (ties) and sg_sel_totals (selected) buffers prevent cross-simdgroup
+        // write-after-read races while tid 0 accumulates chunk totals.
         const ulong out_base = ulong(q_idx) * ulong(kept_k);
         for (uint base_i = 0u; base_i < active_count; base_i += 256u) {
+          const uint base_tie_count = shared_greater;
+          const uint base_out_cursor = shared_out_cursor;
           const uint i = base_i + tid;
           const uint key = (i < active_count) ? float_to_ordered_key(scores[row_base + i]) : 0u;
           const bool is_tie = (i < active_count) && (key == prefix_val);
@@ -589,35 +596,30 @@ const mx::fast::CustomKernelFunction& qsa_exact_radix_topk_metal_kernel() {
           if (lane == 0u) sg_totals[sg] = sg_tie_tot;
           threadgroup_barrier(mem_flags::mem_threadgroup);
 
-          uint tie_rank = shared_greater + sg_tie_prefix;
+          uint tie_rank = base_tie_count + sg_tie_prefix;
           for (uint s = 0u; s < sg; ++s) tie_rank += sg_totals[s];
 
           const bool selected = (i < active_count) && ((key > prefix_val) || (is_tie && tie_rank < shared_tie_cutoff_pos));
           const uint sg_sel_prefix = metal::simd_prefix_exclusive_sum(selected ? 1u : 0u);
           const uint sg_sel_tot = metal::simd_sum(selected ? 1u : 0u);
-          threadgroup_barrier(mem_flags::mem_threadgroup);
-          if (lane == 0u) sg_totals[sg] = sg_sel_tot;
+          if (lane == 0u) sg_sel_totals[sg] = sg_sel_tot;
           threadgroup_barrier(mem_flags::mem_threadgroup);
 
-          uint sel_offset = shared_out_cursor + sg_sel_prefix;
-          for (uint s = 0u; s < sg; ++s) sel_offset += sg_totals[s];
+          uint sel_offset = base_out_cursor + sg_sel_prefix;
+          for (uint s = 0u; s < sg; ++s) sel_offset += sg_sel_totals[s];
           if (selected) {
             const int blk_idx = use_indirect_indices ? candidate_indices[row_base + i] : int(i);
             kept_blocks[out_base + sel_offset] = blk_idx;
           }
-          threadgroup_barrier(mem_flags::mem_threadgroup);
           if (tid == 0u) {
             uint chunk_sel = 0u;
-            for (uint s = 0u; s < 8u; ++s) chunk_sel += sg_totals[s];
-            shared_out_cursor += chunk_sel;
-          }
-          // Recompute chunk tie total cleanly to advance shared_greater.
-          if (lane == 0u) sg_totals[sg] = sg_tie_tot;
-          threadgroup_barrier(mem_flags::mem_threadgroup);
-          if (tid == 0u) {
             uint chunk_ties = 0u;
-            for (uint s = 0u; s < 8u; ++s) chunk_ties += sg_totals[s];
-            shared_greater += chunk_ties;
+            for (uint s = 0u; s < 8u; ++s) {
+              chunk_sel += sg_sel_totals[s];
+              chunk_ties += sg_totals[s];
+            }
+            shared_out_cursor = base_out_cursor + chunk_sel;
+            shared_greater = base_tie_count + chunk_ties;
           }
           threadgroup_barrier(mem_flags::mem_threadgroup);
         }
@@ -721,9 +723,10 @@ QsaSuperBlockIndex build_qsa_super_block_index(const mx::array& block_keys, QsaB
   } else {
     const mx::array centered = mx::subtract(grouped_f32, mx::expand_dims(centroids, 1, stream), stream);
     const mx::array row_norms = mx::sqrt(mx::sum(mx::square(centered, stream), -1, false, stream), stream);
-    // Conservative IEEE-754 safety factor (1 + 64 * eps) + 1e-6f prevents any FMA rounding under-bound.
-    subspace_radii = mx::add(mx::multiply(mx::max(row_norms, 1, false, stream), mx::array(1.00001f), stream),
-                             mx::array(1e-6f), stream);
+    // Conservative safety margin covers MLX fast-math sqrt and 128-dim FMA tree rounding so
+    // Cauchy-Schwarz upper bounds remain strictly sound across 1M-token contexts.
+    subspace_radii = mx::add(mx::multiply(mx::max(row_norms, 1, false, stream), mx::array(1.0005f), stream),
+                             mx::array(1e-5f), stream);
     mx::eval({centroids, subspace_radii});
   }
 
@@ -750,10 +753,9 @@ mx::array select_qsa_blocks_flat(const mx::array& queries, const mx::array& bloc
 
   if (can_use_qsa_metal(queries, kept_block_count, stream)) {
     const mx::Device device = mx::to_stream(stream).device;
-    const mx::array inv_arr = mx::copy(mx::array({inv_sqrt_d}, {1}, mx::float32), device);
     const int block_groups = (block_count + 15) / 16;
     const mx::array scores = qsa_flat_score_metal_kernel()(
-        {queries, block_keys, complete_block_counts, inv_arr},
+        {queries, block_keys, complete_block_counts},
         {{query_count, block_count}},
         {mx::float32},
         {block_groups * 32, query_count, 1},
@@ -761,16 +763,14 @@ mx::array select_qsa_blocks_flat(const mx::array& queries, const mx::array& bloc
         {{"InT", queries.dtype()}},
         std::nullopt, false, stream)[0];
 
-    const std::vector<std::int32_t> meta_host = {kept_block_count, 0};
-    const mx::array meta_arr = mx::copy(mx::array(meta_host.data(), {2}, mx::int32), device);
     const mx::array dummy_indices = mx::zeros({1, 1}, mx::int32, device);
     return qsa_exact_radix_topk_metal_kernel()(
-        {scores, dummy_indices, complete_block_counts, meta_arr},
+        {scores, dummy_indices, complete_block_counts},
         {{query_count, kept_block_count}},
         {mx::int32},
         {256, query_count, 1},
         {256, 1, 1},
-        {},
+        {{"KEPT_K", kept_block_count}, {"INDIRECT_MODE", 0}},
         std::nullopt, false, stream)[0];
   }
 
@@ -811,14 +811,12 @@ QsaSelectionResult select_qsa_blocks_branch_and_bound(const mx::array& queries, 
   const float inv_sqrt_d = 1.0f / std::sqrt(static_cast<float>(head_dim));
 
   if (can_use_qsa_metal(queries, kept_block_count, stream)) {
-    const mx::Device device = mx::to_stream(stream).device;
-    const mx::array inv_arr = mx::copy(mx::array({inv_sqrt_d}, {1}, mx::float32), device);
     const int sb_groups = (sb_count + 7) / 8;
 
     std::vector<mx::array> bounds_outs;
     if (index.bound_kind == QsaBoundKind::AxisAlignedBox) {
       bounds_outs = qsa_aabb_bounds_metal_kernel()(
-          {queries, index.centroids, index.box_min, index.box_max, complete_block_counts, inv_arr},
+          {queries, index.centroids, index.box_min, index.box_max, complete_block_counts},
           {{query_count, sb_count}, {query_count, sb_count}},
           {mx::float32, mx::float32},
           {sb_groups * 32, query_count, 1},
@@ -827,7 +825,7 @@ QsaSelectionResult select_qsa_blocks_branch_and_bound(const mx::array& queries, 
           std::nullopt, false, stream);
     } else {
       bounds_outs = qsa_ball_bounds_metal_kernel()(
-          {queries, index.centroids, index.subspace_radii, complete_block_counts, inv_arr},
+          {queries, index.centroids, index.subspace_radii, complete_block_counts},
           {{query_count, sb_count}, {query_count, sb_count}},
           {mx::float32, mx::float32},
           {sb_groups * 32, query_count, 1},
@@ -836,25 +834,21 @@ QsaSelectionResult select_qsa_blocks_branch_and_bound(const mx::array& queries, 
           std::nullopt, false, stream);
     }
 
-    const std::vector<std::int32_t> prune_meta = {kept_block_count};
-    const mx::array prune_meta_arr = mx::copy(mx::array(prune_meta.data(), {1}, mx::int32), device);
     const std::vector<mx::array> pruned = qsa_prune_superblocks_metal_kernel()(
-        {queries, index.block_keys, bounds_outs[0], bounds_outs[1], complete_block_counts, prune_meta_arr, inv_arr},
+        {queries, index.block_keys, bounds_outs[0], bounds_outs[1], complete_block_counts},
         {{query_count, sb_count}, {query_count}},
         {mx::int32, mx::int32},
         {256, query_count, 1},
         {256, 1, 1},
-        {{"InT", queries.dtype()}},
+        {{"InT", queries.dtype()}, {"KEPT_K", kept_block_count}},
         std::nullopt, false, stream);
 
     const mx::array surviving_sbs = pruned[0];
     const mx::array surviving_counts = pruned[1];
 
-    // Grid width uses sb_count as safe upper bound while out-of-range threadgroups exit immediately
-    // on `if (surv_idx >= surviving_counts[q_idx]) return;` — zero host-GPU synchronization!
     const int max_candidates = sb_count * kSupportedSuperBlockSize;
     const std::vector<mx::array> scored_cands = qsa_score_surviving_metal_kernel()(
-        {queries, index.block_keys, surviving_sbs, surviving_counts, complete_block_counts, inv_arr},
+        {queries, index.block_keys, surviving_sbs, surviving_counts, complete_block_counts},
         {{query_count, max_candidates}, {query_count, max_candidates}},
         {mx::float32, mx::int32},
         {sb_count * 32, query_count, 1},
@@ -864,15 +858,13 @@ QsaSelectionResult select_qsa_blocks_branch_and_bound(const mx::array& queries, 
 
     const mx::array active_cand_counts =
         mx::multiply(surviving_counts, mx::array(kSupportedSuperBlockSize, mx::int32), stream);
-    const std::vector<std::int32_t> topk_meta = {kept_block_count, 1};
-    const mx::array topk_meta_arr = mx::copy(mx::array(topk_meta.data(), {2}, mx::int32), device);
     const mx::array kept_blocks = qsa_exact_radix_topk_metal_kernel()(
-        {scored_cands[0], scored_cands[1], active_cand_counts, topk_meta_arr},
+        {scored_cands[0], scored_cands[1], active_cand_counts},
         {{query_count, kept_block_count}},
         {mx::int32},
         {256, query_count, 1},
         {256, 1, 1},
-        {},
+        {{"KEPT_K", kept_block_count}, {"INDIRECT_MODE", 1}},
         std::nullopt, false, stream)[0];
     return {kept_blocks, surviving_counts};
   }

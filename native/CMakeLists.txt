@@ -356,6 +356,7 @@ target_link_libraries(mixbench_acceptance_tests PRIVATE mixbench_corpus)
 # would flake. The label is excluded from the presets, so run it explicitly:
 #   ctest --test-dir build/<preset> -L performance-measurement -E "/gpu$" -V
 mixbench_add_test_suite(mixbench_performance_measurement_tests performance-measurement
+  tests/performance/test_qwen4_zero_weight_kernels_measurement.cpp
   ${MIXBENCH_PERFORMANCE_MEASUREMENT_TEST_SOURCES}
   ${MIXBENCH_BENCH_TEST_SOURCES})
 

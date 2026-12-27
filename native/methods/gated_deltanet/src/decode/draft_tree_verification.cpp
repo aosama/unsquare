@@ -30,6 +30,14 @@ int bucket_saved_slot_capacity(int peak_slots) {
   if (peak_slots <= 0) {
     return 0;
   }
+  // Fine-grained 1- and 2-slot buckets keep 32-thread TG SRAM at 512 B / 1 KiB so typical
+  // binary/ternary draft trees never hit Apple GPU's 32 KiB threadgroup-memory occupancy cap.
+  if (peak_slots == 1) {
+    return 1;
+  }
+  if (peak_slots <= 2) {
+    return 2;
+  }
   if (peak_slots <= 4) {
     return 4;
   }
@@ -176,16 +184,19 @@ inline float decay_and_recall_row(float current_decay,
   return remembered;
 }
 
-inline float apply_delta_and_query_row(float prediction_delta,
-                                       float4 k0, float4 k1, float4 k2, float4 k3,
-                                       float4 q0, float4 q1, float4 q2, float4 q3,
-                                       thread float4& s0, thread float4& s1,
-                                       thread float4& s2, thread float4& s3) {
+inline void apply_rank1_delta_row(float prediction_delta,
+                                  float4 k0, float4 k1, float4 k2, float4 k3,
+                                  thread float4& s0, thread float4& s1,
+                                  thread float4& s2, thread float4& s3) {
   const float4 delta_vec = float4(prediction_delta);
   s0 = metal::fma(k0, delta_vec, s0);
   s1 = metal::fma(k1, delta_vec, s1);
   s2 = metal::fma(k2, delta_vec, s2);
   s3 = metal::fma(k3, delta_vec, s3);
+}
+
+inline float query_updated_state_row(float4 q0, float4 q1, float4 q2, float4 q3,
+                                     float4 s0, float4 s1, float4 s2, float4 s3) {
   float2 q_partials = 0.0f;
   q_partials = metal::fma(s0.xy, q0.xy, q_partials);
   q_partials = metal::fma(s0.zw, q0.zw, q_partials);
@@ -245,10 +256,8 @@ const mx::fast::CustomKernelFunction& baseline_tree_only_metal_kernel() {
             }
           }
           const device InT* key_row = keys + ((size_t)row_index * Hk + key_head_index) * 128ul;
-          const device InT* query_row = queries + ((size_t)row_index * Hk + key_head_index) * 128ul;
-          float4 k0, k1, k2, k3, q0, q1, q2, q3;
+          float4 k0, k1, k2, k3;
           load_four_key_segments<InT>(key_row, key_segment_index, k0, k1, k2, k3);
-          load_four_key_segments<InT>(query_row, key_segment_index, q0, q1, q2, q3);
 
           const float current_decay = float(decays[(size_t)row_index * Hv + value_head_index]);
           const float current_rate = float(update_rates[(size_t)row_index * Hv + value_head_index]);
@@ -256,8 +265,11 @@ const mx::fast::CustomKernelFunction& baseline_tree_only_metal_kernel() {
 
           const float remembered = decay_and_recall_row(current_decay, k0, k1, k2, k3, s0, s1, s2, s3);
           const float prediction_delta = (current_val - remembered) * current_rate;
-          const float out_scalar =
-              apply_delta_and_query_row(prediction_delta, k0, k1, k2, k3, q0, q1, q2, q3, s0, s1, s2, s3);
+          apply_rank1_delta_row(prediction_delta, k0, k1, k2, k3, s0, s1, s2, s3);
+          const device InT* query_row = queries + ((size_t)row_index * Hk + key_head_index) * 128ul;
+          float4 q0, q1, q2, q3;
+          load_four_key_segments<InT>(query_row, key_segment_index, q0, q1, q2, q3);
+          const float out_scalar = query_updated_state_row(q0, q1, q2, q3, s0, s1, s2, s3);
 
           if (key_segment_index == 0) {
             outputs[((size_t)row_index * Hv + value_head_index) * Dv + value_row] = InT(out_scalar);
@@ -335,6 +347,9 @@ const mx::fast::CustomKernelFunction& lazy_tree_no_pending_metal_kernel() {
        "dfs_rows", "load_slots", "save_slots"},
       {"outputs", "round_deltas"},
       R"METAL(
+        // Keep 32-thread (1-simdgroup, 4-value-row) threadgroups rather than 128-thread TGs:
+        // each thread holds 16 state floats + 16 q/k floats in GPRs, so 128-thread TGs cross the
+        // per-core register/SRAM occupancy cliff (halving active threads/core and losing ~30%).
         const int thread_index = int(thread_position_in_threadgroup.x);
         const int value_head_index = int(threadgroup_position_in_grid.y);
         const int key_head_index = value_head_index / (Hv / Hk);
@@ -353,26 +368,31 @@ const mx::fast::CustomKernelFunction& lazy_tree_no_pending_metal_kernel() {
 
         for (int step_index = 0; step_index < tree_row_count; ++step_index) {
           const int row_index = dfs_rows[step_index];
-          const int load_slot = load_slots[step_index];
-          if (load_slot == -2) {
-            s0 = input_state[key_segment_index + 0];
-            s1 = input_state[key_segment_index + 8];
-            s2 = input_state[key_segment_index + 16];
-            s3 = input_state[key_segment_index + 24];
-          } else if constexpr (SAVED_SLOTS > 0) {
-            if (load_slot >= 0) {
-              const int slot_base = (load_slot * 32 + thread_index) * 4;
-              s0 = saved_states[slot_base + 0];
-              s1 = saved_states[slot_base + 1];
-              s2 = saved_states[slot_base + 2];
-              s3 = saved_states[slot_base + 3];
+          if constexpr (MULTI_ROOT != 0 || SAVED_SLOTS > 0) {
+            const int load_slot = load_slots[step_index];
+            if constexpr (MULTI_ROOT != 0) {
+              if (load_slot == -2) {
+                s0 = input_state[key_segment_index + 0];
+                s1 = input_state[key_segment_index + 8];
+                s2 = input_state[key_segment_index + 16];
+                s3 = input_state[key_segment_index + 24];
+              }
+            }
+            if constexpr (SAVED_SLOTS > 0) {
+              if (load_slot >= 0) {
+                const int slot_base = (load_slot * 32 + thread_index) * 4;
+                s0 = saved_states[slot_base + 0];
+                s1 = saved_states[slot_base + 1];
+                s2 = saved_states[slot_base + 2];
+                s3 = saved_states[slot_base + 3];
+              }
             }
           }
+          // Retire k0..k3 before loading q0..q3 so live float4 vectors stay at 32 floats (s + k/q)
+          // instead of 48 floats (s + k + q), preserving high SIMD-group occupancy on Apple GPUs.
           const device InT* key_row = keys + ((size_t)row_index * Hk + key_head_index) * 128ul;
-          const device InT* query_row = queries + ((size_t)row_index * Hk + key_head_index) * 128ul;
-          float4 k0, k1, k2, k3, q0, q1, q2, q3;
+          float4 k0, k1, k2, k3;
           load_four_key_segments<InT>(key_row, key_segment_index, k0, k1, k2, k3);
-          load_four_key_segments<InT>(query_row, key_segment_index, q0, q1, q2, q3);
 
           const float current_decay = float(decays[(size_t)row_index * Hv + value_head_index]);
           const float current_rate = float(update_rates[(size_t)row_index * Hv + value_head_index]);
@@ -381,8 +401,12 @@ const mx::fast::CustomKernelFunction& lazy_tree_no_pending_metal_kernel() {
 
           const float remembered = decay_and_recall_row(current_decay, k0, k1, k2, k3, s0, s1, s2, s3);
           const float prediction_delta = (current_val - remembered) * current_rate;
-          const float out_scalar =
-              apply_delta_and_query_row(prediction_delta, k0, k1, k2, k3, q0, q1, q2, q3, s0, s1, s2, s3);
+          apply_rank1_delta_row(prediction_delta, k0, k1, k2, k3, s0, s1, s2, s3);
+
+          const device InT* query_row = queries + ((size_t)row_index * Hk + key_head_index) * 128ul;
+          float4 q0, q1, q2, q3;
+          load_four_key_segments<InT>(query_row, key_segment_index, q0, q1, q2, q3);
+          const float out_scalar = query_updated_state_row(q0, q1, q2, q3, s0, s1, s2, s3);
 
           if (key_segment_index == 0) {
             outputs[val_offset] = InT(out_scalar);
@@ -426,10 +450,12 @@ const mx::fast::CustomKernelFunction& lazy_tree_fused_prologue_metal_kernel() {
         const size_t state_offset = ((size_t)value_head_index * Dv + value_row) * 128ul;
         const device float4* input_state = (const device float4*)(recurrent_state + state_offset);
 
-        float4 base_s0 = input_state[key_segment_index + 0];
-        float4 base_s1 = input_state[key_segment_index + 8];
-        float4 base_s2 = input_state[key_segment_index + 16];
-        float4 base_s3 = input_state[key_segment_index + 24];
+        // Evolve s0..s3 directly in place (avoiding a second 16-float base_s0..base_s3 live range
+        // across the DFS loop, which would cross the 32-GPR occupancy cliff on Apple GPUs).
+        float4 s0 = input_state[key_segment_index + 0];
+        float4 s1 = input_state[key_segment_index + 8];
+        float4 s2 = input_state[key_segment_index + 16];
+        float4 s3 = input_state[key_segment_index + 24];
 
         for (int kept_step = 0; kept_step < pending_kept_count; ++kept_step) {
           const int prev_row = pending_kept_rows[kept_step];
@@ -439,51 +465,49 @@ const mx::fast::CustomKernelFunction& lazy_tree_fused_prologue_metal_kernel() {
           const float prev_decay = float(prev_decays[(size_t)prev_row * Hv + value_head_index]);
           const float prev_delta = prev_deltas[((size_t)prev_row * Hv + value_head_index) * Dv + value_row];
           const float4 delta_vec = float4(prev_delta);
-          base_s0 *= prev_decay;
-          base_s1 *= prev_decay;
-          base_s2 *= prev_decay;
-          base_s3 *= prev_decay;
-          base_s0 = metal::fma(pk0, delta_vec, base_s0);
-          base_s1 = metal::fma(pk1, delta_vec, base_s1);
-          base_s2 = metal::fma(pk2, delta_vec, base_s2);
-          base_s3 = metal::fma(pk3, delta_vec, base_s3);
+          s0 *= prev_decay;
+          s1 *= prev_decay;
+          s2 *= prev_decay;
+          s3 *= prev_decay;
+          s0 = metal::fma(pk0, delta_vec, s0);
+          s1 = metal::fma(pk1, delta_vec, s1);
+          s2 = metal::fma(pk2, delta_vec, s2);
+          s3 = metal::fma(pk3, delta_vec, s3);
         }
 
         device float4* committed_out = (device float4*)(committed_base_state + state_offset);
-        committed_out[key_segment_index + 0] = base_s0;
-        committed_out[key_segment_index + 8] = base_s1;
-        committed_out[key_segment_index + 16] = base_s2;
-        committed_out[key_segment_index + 24] = base_s3;
-
-        float4 s0 = base_s0;
-        float4 s1 = base_s1;
-        float4 s2 = base_s2;
-        float4 s3 = base_s3;
+        committed_out[key_segment_index + 0] = s0;
+        committed_out[key_segment_index + 8] = s1;
+        committed_out[key_segment_index + 16] = s2;
+        committed_out[key_segment_index + 24] = s3;
 
         threadgroup float4 saved_states[(SAVED_SLOTS > 0 ? SAVED_SLOTS : 1) * 32 * 4];
 
         for (int step_index = 0; step_index < tree_row_count; ++step_index) {
           const int row_index = dfs_rows[step_index];
-          const int load_slot = load_slots[step_index];
-          if (load_slot == -2) {
-            s0 = base_s0;
-            s1 = base_s1;
-            s2 = base_s2;
-            s3 = base_s3;
-          } else if constexpr (SAVED_SLOTS > 0) {
-            if (load_slot >= 0) {
-              const int slot_base = (load_slot * 32 + thread_index) * 4;
-              s0 = saved_states[slot_base + 0];
-              s1 = saved_states[slot_base + 1];
-              s2 = saved_states[slot_base + 2];
-              s3 = saved_states[slot_base + 3];
+          if constexpr (MULTI_ROOT != 0 || SAVED_SLOTS > 0) {
+            const int load_slot = load_slots[step_index];
+            if constexpr (MULTI_ROOT != 0) {
+              if (load_slot == -2) {
+                s0 = committed_out[key_segment_index + 0];
+                s1 = committed_out[key_segment_index + 8];
+                s2 = committed_out[key_segment_index + 16];
+                s3 = committed_out[key_segment_index + 24];
+              }
+            }
+            if constexpr (SAVED_SLOTS > 0) {
+              if (load_slot >= 0) {
+                const int slot_base = (load_slot * 32 + thread_index) * 4;
+                s0 = saved_states[slot_base + 0];
+                s1 = saved_states[slot_base + 1];
+                s2 = saved_states[slot_base + 2];
+                s3 = saved_states[slot_base + 3];
+              }
             }
           }
           const device InT* key_row = keys + ((size_t)row_index * Hk + key_head_index) * 128ul;
-          const device InT* query_row = queries + ((size_t)row_index * Hk + key_head_index) * 128ul;
-          float4 k0, k1, k2, k3, q0, q1, q2, q3;
+          float4 k0, k1, k2, k3;
           load_four_key_segments<InT>(key_row, key_segment_index, k0, k1, k2, k3);
-          load_four_key_segments<InT>(query_row, key_segment_index, q0, q1, q2, q3);
 
           const float current_decay = float(decays[(size_t)row_index * Hv + value_head_index]);
           const float current_rate = float(update_rates[(size_t)row_index * Hv + value_head_index]);
@@ -492,8 +516,11 @@ const mx::fast::CustomKernelFunction& lazy_tree_fused_prologue_metal_kernel() {
 
           const float remembered = decay_and_recall_row(current_decay, k0, k1, k2, k3, s0, s1, s2, s3);
           const float prediction_delta = (current_val - remembered) * current_rate;
-          const float out_scalar =
-              apply_delta_and_query_row(prediction_delta, k0, k1, k2, k3, q0, q1, q2, q3, s0, s1, s2, s3);
+          apply_rank1_delta_row(prediction_delta, k0, k1, k2, k3, s0, s1, s2, s3);
+          const device InT* query_row = queries + ((size_t)row_index * Hk + key_head_index) * 128ul;
+          float4 q0, q1, q2, q3;
+          load_four_key_segments<InT>(query_row, key_segment_index, q0, q1, q2, q3);
+          const float out_scalar = query_updated_state_row(q0, q1, q2, q3, s0, s1, s2, s3);
 
           if (key_segment_index == 0) {
             outputs[val_offset] = InT(out_scalar);
@@ -710,6 +737,16 @@ DraftTreeDfsSchedule build_draft_tree_dfs_schedule(const std::vector<int>& paren
   return builder.schedule;
 }
 
+DraftTreeDfsSchedule materialize_schedule_on_device(DraftTreeDfsSchedule schedule, mx::StreamOrDevice stream) {
+  const mx::Device device = mx::to_stream(stream).device;
+  const int row_count = static_cast<int>(schedule.dfs_rows.size());
+  schedule.device_dfs_rows = mx::copy(mx::array(schedule.dfs_rows.data(), {row_count}, mx::int32), device);
+  schedule.device_load_slots = mx::copy(mx::array(schedule.load_slots.data(), {row_count}, mx::int32), device);
+  schedule.device_save_slots = mx::copy(mx::array(schedule.save_slots.data(), {row_count}, mx::int32), device);
+  mx::eval({*schedule.device_dfs_rows, *schedule.device_load_slots, *schedule.device_save_slots});
+  return schedule;
+}
+
 TwoPassTreeVerifyResult verify_and_replay_draft_tree_two_pass(
     const DraftTreeRoundInputs& round_inputs,
     const mx::array& recurrent_state,
@@ -732,11 +769,16 @@ TwoPassTreeVerifyResult verify_and_replay_draft_tree_two_pass(
 
   if (can_use_metal_tree_kernels(key_width, value_width, stream) && (value_width % 16 == 0)) {
     const mx::Device device = mx::to_stream(stream).device;
-    const mx::array dfs_arr = mx::copy(mx::array(schedule.dfs_rows.data(), {row_count}, mx::int32), device);
-    const mx::array load_arr = mx::copy(mx::array(schedule.load_slots.data(), {row_count}, mx::int32), device);
-    const mx::array save_arr = mx::copy(mx::array(schedule.save_slots.data(), {row_count}, mx::int32), device);
-    const mx::array kept_arr =
-        mx::copy(mx::array(kept_rows.data(), {static_cast<int>(kept_rows.size())}, mx::int32), device);
+    const mx::array dfs_arr = schedule.device_dfs_rows.has_value()
+                                  ? *schedule.device_dfs_rows
+                                  : mx::copy(mx::array(schedule.dfs_rows.data(), {row_count}, mx::int32), device);
+    const mx::array load_arr = schedule.device_load_slots.has_value()
+                                   ? *schedule.device_load_slots
+                                   : mx::copy(mx::array(schedule.load_slots.data(), {row_count}, mx::int32), device);
+    const mx::array save_arr = schedule.device_save_slots.has_value()
+                                   ? *schedule.device_save_slots
+                                   : mx::copy(mx::array(schedule.save_slots.data(), {row_count}, mx::int32), device);
+    const mx::array kept_arr = mx::array(kept_rows.data(), {static_cast<int>(kept_rows.size())}, mx::int32);
 
     const mx::array outputs = baseline_tree_only_metal_kernel()(
         {round_inputs.queries, round_inputs.keys, round_inputs.values, round_inputs.decays,
@@ -813,10 +855,19 @@ mx::array LazyDraftTreeVerifier::verify_round(const DraftTreeRoundInputs& round_
 
   if (can_use_metal_tree_kernels(key_width_, value_width_, stream_)) {
     const mx::Device device = mx::to_stream(stream_).device;
-    const mx::array dfs_arr = mx::copy(mx::array(schedule.dfs_rows.data(), {row_count}, mx::int32), device);
-    const mx::array load_arr = mx::copy(mx::array(schedule.load_slots.data(), {row_count}, mx::int32), device);
-    const mx::array save_arr = mx::copy(mx::array(schedule.save_slots.data(), {row_count}, mx::int32), device);
+    const mx::array dfs_arr = schedule.device_dfs_rows.has_value()
+                                  ? *schedule.device_dfs_rows
+                                  : mx::copy(mx::array(schedule.dfs_rows.data(), {row_count}, mx::int32), device);
+    const mx::array load_arr = schedule.device_load_slots.has_value()
+                                   ? *schedule.device_load_slots
+                                   : mx::copy(mx::array(schedule.load_slots.data(), {row_count}, mx::int32), device);
+    const mx::array save_arr = schedule.device_save_slots.has_value()
+                                   ? *schedule.device_save_slots
+                                   : mx::copy(mx::array(schedule.save_slots.data(), {row_count}, mx::int32), device);
     const int grid_x = (value_width_ / kMetalValueRowBlock) * kMetalSimdThreads;
+    const bool has_multi_root =
+        std::find(schedule.load_slots.begin(), schedule.load_slots.end(), -2) != schedule.load_slots.end();
+    const int multi_root_flag = has_multi_root ? 1 : 0;
 
     if (!pending_commit_.has_value()) {
       const std::vector<mx::array> kernel_outs = lazy_tree_no_pending_metal_kernel()(
@@ -830,15 +881,15 @@ mx::array LazyDraftTreeVerifier::verify_round(const DraftTreeRoundInputs& round_
            {"Hk", key_head_count_},
            {"Hv", value_head_count_},
            {"Dv", value_width_},
+           {"MULTI_ROOT", multi_root_flag},
            {"SAVED_SLOTS", schedule.saved_slot_capacity}},
           std::nullopt, false, stream_);
       active_round_ = UncommittedRound{round_inputs.keys, round_inputs.decays, kernel_outs[1], row_count};
       return kernel_outs[0];
     }
 
-    const mx::array kept_arr = mx::copy(
-        mx::array(pending_commit_->kept_rows.data(), {static_cast<int>(pending_commit_->kept_rows.size())}, mx::int32),
-        device);
+    const mx::array kept_arr =
+        mx::array(pending_commit_->kept_rows.data(), {static_cast<int>(pending_commit_->kept_rows.size())}, mx::int32);
     const std::vector<mx::array> kernel_outs = lazy_tree_fused_prologue_metal_kernel()(
         {round_inputs.queries, round_inputs.keys, round_inputs.values, round_inputs.decays,
          round_inputs.update_rates, recurrent_state_, dfs_arr, load_arr, save_arr,
@@ -854,6 +905,7 @@ mx::array LazyDraftTreeVerifier::verify_round(const DraftTreeRoundInputs& round_
          {"Hk", key_head_count_},
          {"Hv", value_head_count_},
          {"Dv", value_width_},
+         {"MULTI_ROOT", multi_root_flag},
          {"SAVED_SLOTS", schedule.saved_slot_capacity}},
         std::nullopt, false, stream_);
     recurrent_state_ = kernel_outs[2];

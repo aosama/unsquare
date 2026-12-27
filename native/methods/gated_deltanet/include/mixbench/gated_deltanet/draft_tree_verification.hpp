@@ -19,7 +19,15 @@ struct DraftTreeDfsSchedule {
   // -1: do not save (leaf or single-child node); >= 0: save post-step state into slot.
   std::vector<std::int32_t> save_slots;
   int saved_slot_capacity = 0;
+  // Device-resident mirrors cached lazily so 30-layer verify rounds avoid 90 host->GPU copies/round.
+  std::optional<mlx::core::array> device_dfs_rows;
+  std::optional<mlx::core::array> device_load_slots;
+  std::optional<mlx::core::array> device_save_slots;
 };
+
+// Uploads schedule vectors to target device once so multi-layer verification pays zero per-layer host copies.
+DraftTreeDfsSchedule materialize_schedule_on_device(DraftTreeDfsSchedule schedule,
+                                                    mlx::core::StreamOrDevice stream = {});
 
 // Builds a validated DFS schedule from parent indices (-1 denotes a root).
 // Throws std::invalid_argument on empty trees, out-of-range parents, self-loops,
