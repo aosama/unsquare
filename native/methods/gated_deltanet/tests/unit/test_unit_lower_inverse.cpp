@@ -110,16 +110,33 @@ TEST_P(GatedDeltaUnitLowerInverse, should_return_the_identity_for_the_identity) 
 
 TEST_P(GatedDeltaUnitLowerInverse, should_leave_earlier_rows_bit_identical_when_a_later_row_changes) {
   constexpr int kSize = 64;
-  std::vector<float> matrix = random_unit_lower(1, kSize, 0.3f, 9);
-  const std::vector<float> before = support::to_host_floats(gated_deltanet::invert_unit_lower_triangular(
-      support::to_device_array(matrix, {kSize, kSize}, GetParam()), GetParam()));
-  constexpr int kChangedRow = 40;
-  for (int column = 0; column < kChangedRow; ++column) matrix[kChangedRow * kSize + column] *= 1000.0f;
-  const std::vector<float> after = support::to_host_floats(gated_deltanet::invert_unit_lower_triangular(
-      support::to_device_array(matrix, {kSize, kSize}, GetParam()), GetParam()));
-  EXPECT_EQ(std::vector<float>(before.begin(), before.begin() + kChangedRow * kSize),
-            std::vector<float>(after.begin(), after.begin() + kChangedRow * kSize));
-  EXPECT_NE(before, after);
+  // Test both an 8x8 tile boundary (row 40) and an interior row within an 8x8 tile (row 43).
+  for (const int changed_row : {21, 40, 43}) {
+    std::vector<float> matrix = random_unit_lower(1, kSize, 0.3f, 9 + static_cast<unsigned>(changed_row));
+    const std::vector<float> before = support::to_host_floats(gated_deltanet::invert_unit_lower_triangular(
+        support::to_device_array(matrix, {kSize, kSize}, GetParam()), GetParam()));
+    for (int column = 0; column < changed_row; ++column) matrix[changed_row * kSize + column] *= 1000.0f;
+    const std::vector<float> after = support::to_host_floats(gated_deltanet::invert_unit_lower_triangular(
+        support::to_device_array(matrix, {kSize, kSize}, GetParam()), GetParam()));
+    EXPECT_EQ(std::vector<float>(before.begin(), before.begin() + changed_row * kSize),
+              std::vector<float>(after.begin(), after.begin() + changed_row * kSize))
+        << "changed_row=" << changed_row;
+    EXPECT_NE(before, after) << "changed_row=" << changed_row;
+  }
+}
+
+TEST_P(GatedDeltaUnitLowerInverse, should_match_legacy_row_sweep_solver_on_qwen4_half_and_full_chunk_sizes) {
+  for (const int chunk_size : {16, 32, 64}) {
+    const std::vector<float> batch_host =
+        random_unit_lower(32, chunk_size, 1.8f / static_cast<float>(chunk_size), 700 + chunk_size);
+    const mx::array batch_input = support::to_device_array(batch_host, {32, chunk_size, chunk_size}, GetParam());
+    const std::vector<float> blocked_out =
+        support::to_host_floats(gated_deltanet::invert_unit_lower_triangular(batch_input, GetParam()));
+    const std::vector<float> sweep_out =
+        support::to_host_floats(gated_deltanet::invert_unit_lower_triangular_row_sweep_metal(batch_input, GetParam()));
+    EXPECT_TRUE(support::is_close(blocked_out, support::widen_to_double(sweep_out), 1e-5, 1e-4))
+        << "chunk_size=" << chunk_size;
+  }
 }
 
 TEST_P(GatedDeltaUnitLowerInverse, should_reject_vectors_and_non_square_matrices) {
