@@ -136,6 +136,7 @@ add_library(mixbench_core STATIC
   src/math/sliding_window_sinks.cpp
   src/math/flash_window_sinks_metal.cpp
   src/math/qsa_branch_and_bound.cpp
+  src/math/drafter_ring_gqa.cpp
   src/math/unstacked_axis.cpp
   src/math/affine.cpp
   src/params/parameter_initializers.cpp
@@ -279,6 +280,7 @@ mixbench_add_test_suite(mixbench_unit_tests unit
   tests/unit/test_method_section_yaml.cpp
   tests/unit/test_tiled_sequence.cpp
   tests/unit/test_qsa_branch_and_bound.cpp
+  tests/unit/test_drafter_ring_gqa.cpp
   tests/unit/test_unstacked_axis.cpp
   tests/unit/test_checkpoint.cpp
   tests/unit/test_trainer.cpp
