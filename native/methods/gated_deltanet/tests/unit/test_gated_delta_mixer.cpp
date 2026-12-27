@@ -265,7 +265,7 @@ TEST_P(GatedDeltaMixerTest, should_match_softmax_inside_window_and_match_increme
       const mx::array out = hybrid_mixer.mix(params, 0, hybrid.architecture, test_hidden, {}, device);
       return {mx::sum(mx::square(out, device), device)};
     };
-    auto [out, grads] = mx::value_and_grad(fn, {0})({gate_param});
+    auto [out, grads] = mx::value_and_grad(fn, std::vector<int>{0})({gate_param});
     mx::eval(out);
     mx::eval(grads);
     return support::to_host_floats(grads[0]);

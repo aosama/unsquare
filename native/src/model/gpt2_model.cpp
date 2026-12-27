@@ -129,8 +129,12 @@ mx::array run_checkpointed_block(const Gpt2ModelSpec& spec, const NamedParameter
     }
   }
   const bool uses_dropout = options.residual_dropout_probability > 0.0f || options.attention_dropout_probability > 0.0f;
+  // Draw the per-block PRNG key via mx::random::bits (implemented inside libmlx.dylib) rather than
+  // KeySequence::default_().next(): KeySequence::default_() is an inline header method holding a
+  // static thread_local instance, which on macOS Mach-O two-level namespace instantiates a second
+  // unseeded KeySequence outside libmlx.dylib that mx::random::seed() never resets.
   const mx::array block_key =
-      uses_dropout ? mx::random::KeySequence::default_().next(stream) : mx::array(0, mx::uint32);
+      uses_dropout ? mx::random::bits({2}, 4, std::nullopt, stream) : mx::array(0, mx::uint32);
   auto block_fn = [spec, layer_index, options, stream, block_parameter_names = std::move(block_parameter_names),
                    uses_dropout, block_key](const std::vector<mx::array>& args) -> std::vector<mx::array> {
     NamedParameters block_parameters;

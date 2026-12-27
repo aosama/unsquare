@@ -169,7 +169,7 @@ TEST_P(Gpt2ModelTest, should_match_gradients_with_gradient_checkpointing) {
     return {mixbench::language_model_mean_nll(spec, params, tokens, dropout_options, device)};
   };
   mx::random::seed(1234);
-  auto [dropout_out, dropout_grads] = mx::value_and_grad(dropout_loss, {probe_index})(values);
+  auto [dropout_out, dropout_grads] = mx::value_and_grad(dropout_loss, std::vector<int>{probe_index})(values);
   mx::eval(dropout_out);
   mx::eval(dropout_grads);
   const std::vector<float> analytic = support::to_host_floats(dropout_grads.at(0));
@@ -218,10 +218,19 @@ TEST_P(Gpt2ModelTest, should_support_bfloat16_forward_backward_and_causality_acr
   altered_ids[7] = (altered_ids[7] + 1) % shape.vocabulary_size;
   const mx::array altered_tokens = mx::copy(mx::array(altered_ids.begin(), {1, 8}, mx::int32), device);
 
+  // Scale raw N(0, 1) test projections toward realistic transformer initialization magnitude so
+  // platform-dependent std::normal_distribution draws (libc++ vs. libstdc++) do not push 2-layer
+  // pre-norm activations to ~25 where a single 7-bit bfloat16 mantissa ULP exceeds 0.10.
+  mixbench::NamedParameters base_hf_weights = support::make_tiny_hugging_face_weights(shape, 23, device);
+  for (auto& [param_name, tensor] : base_hf_weights) {
+    if (param_name.find("ln_") == std::string::npos && param_name.find("attn.bias") == std::string::npos) {
+      tensor = mx::multiply(tensor, mx::array(0.2f), device);
+    }
+  }
+
   for (const MixerCase& test_case : cases) {
     mixbench::ImportedGpt2 imported =
-        mixbench::import_hugging_face_gpt2(support::make_tiny_hugging_face_weights(shape, 23, device), shape.head_count,
-                                           device);
+        mixbench::import_hugging_face_gpt2(base_hf_weights, shape.head_count, device);
     const std::shared_ptr<const mixbench::TokenMixer> mixer =
         mixbench::make_token_mixer(test_case.name, test_case.sections);
     for (int layer = 0; layer < shape.layer_count; ++layer) {
